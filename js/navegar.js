@@ -24,4 +24,7 @@ export function acompanhar({ linha, passos }, aqui, antes = 0) {
   };
 }
 
+/** Fim da linha só vale como chegada para quem está sobre ela: passar por outra quadra não conta. */
+export const chegou = ({ resta, afastado }, reta, erro) => reta < 35 || (resta < 25 && afastado <= Math.max(40, erro));
+
 export const distancia = m => m >= 1000 ? (m / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' km' : Math.max(10, Math.round(m / 10) * 10) + ' m';

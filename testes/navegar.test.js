@@ -21,3 +21,10 @@ test('distância legível', () => {
   assert.deepEqual([4, 123, 999, 1240].map(distancia), ['10 m', '120 m', '1000 m', '1,2 km']);
   perto(metrosEntre(em(0, 0), em(30, 40)), 50);
 });
+
+test('fim da linha longe da linha não é chegada', async () => {
+  const { chegou } = await import('../js/navegar.js');
+  assert.equal(chegou({ resta: 0, afastado: 600 }, 658, 8), false);
+  assert.equal(chegou({ resta: 10, afastado: 5 }, 90, 8), true, 'casa longe da rua: chegou no fim do caminho');
+  assert.equal(chegou({ resta: 300, afastado: 5 }, 20, 8), true);
+});

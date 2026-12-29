@@ -4,7 +4,7 @@ import { lerPlanilha, linhasRotaBote, gerarXlsx } from './planilha.js';
 import { criarEstado } from './estado.js';
 import { paradaAtual, alternarEntrega, atrasadas, vizinha } from './percurso.js';
 import { criarCorretor } from './enderecos.js';
-import { acompanhar, distancia, metrosEntre } from './navegar.js';
+import { acompanhar, distancia, metrosEntre, chegou } from './navegar.js';
 import { avaliar } from './nota.js';
 
 const $ = id => document.getElementById(id);
@@ -408,10 +408,12 @@ function navegar() {
   if (!caminho.linha) { tracar([]); return guiar(null, 'Sem caminho pelas ruas daqui', distancia(reta) + ' em linha reta'); }
   const a = acompanhar(caminho, aqui, caminho.andou);
   caminho.andou = a.andou;
+  // Longe demais da linha: ela não serve mais, não espera confirmar o desvio.
+  if (a.afastado > 200 && metrosEntre(aqui, caminho.de) > 200) { desvios = 0; tracar([]); guiar('reto', 'Calculando o caminho...', distancia(reta)); return pedirCaminho(i, destino); }
   desvios = a.afastado > Math.max(40, aqui.erro) ? desvios + 1 : 0;
   if (desvios >= 3) { desvios = 0; pedirCaminho(i, destino); }
   tracar(a.falta);
-  if (reta < 35 || a.resta < 25) return guiar('chegou', 'Você chegou', nomeDe(rota.grupos[i]));
+  if (chegou(a, reta, aqui.erro)) return guiar('chegou', 'Você chegou', nomeDe(rota.grupos[i]));
   const resto = `${distancia(a.resta)}, ${Math.max(1, Math.round(caminho.segundos * a.resta / Math.max(1, caminho.metros) / 60))} min`;
   if (!a.passo) return guiar('reto', 'Siga em frente', resto);
   const { tipo, rua, em } = a.passo;
