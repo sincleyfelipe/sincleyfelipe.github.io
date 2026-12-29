@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="theme-color" content="#12263a">
+<meta name="theme-color" content="#0b3d91">
 <title>Minhas rotas</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone.png">
@@ -19,10 +19,13 @@
 <p id="aviso" role="status" hidden></p>
 
 <main id="tela-enviar" class="tela" hidden>
-  <h1>Nova rota</h1>
-  <p>Envie a planilha original da Shopee. Ela não sai deste celular.</p>
+  <div class="placa">
+    <h1>Minhas rotas</h1>
+    <p>Envie a planilha original da Shopee e receba a melhor ordem de entrega.</p>
+  </div>
   <label class="botao principal" for="arquivo">Escolher planilha</label>
   <input id="arquivo" class="escondido" type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv">
+  <p class="dica">A planilha não sai deste celular.</p>
   <button id="voltar-rota" class="botao" hidden>Voltar para a rota atual</button>
 </main>
 
@@ -52,9 +55,14 @@
 
 <main id="tela-rota" class="tela" hidden>
   <h1 id="progresso"></h1>
+  <div id="barra" aria-hidden="true"><div></div></div>
   <p id="totais" class="dica"></p>
   <div id="vaga-mapa-rota"></div>
-  <section id="proxima" aria-label="Próxima parada"></section>
+  <div class="cabeca">
+    <h2 id="titulo-parada"></h2>
+    <button id="fechar-parada" class="botao discreto" hidden>Ver a próxima</button>
+  </div>
+  <section id="proxima" aria-labelledby="titulo-parada" aria-live="polite"></section>
   <div class="linha">
     <button id="recalcular" class="botao">Recalcular</button>
     <button id="baixar" class="botao">Baixar planilha</button>

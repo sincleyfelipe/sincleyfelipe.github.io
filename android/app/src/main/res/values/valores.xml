@@ -1,0 +1,5 @@
+<resources>
+    <color name="placa">#0B3D91</color>
+    <color name="chao">#E6EBF2</color>
+    <string name="asset_statements" translatable="false">[{ \"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": { \"namespace\": \"web\", \"site\": \"https://sincleyfelipe.github.io\" } }]</string>
+</resources>

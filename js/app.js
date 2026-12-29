@@ -12,6 +12,7 @@ const separados = new Set();
 const escolha = { inicio: null, fim: null }; // pontos tocados no mapa
 let tocando = null;       // 'inicio' ou 'fim' enquanto espera um toque
 let movendo = null;       // grupo cujo pino está sendo corrigido
+let aberta = null;        // parada tocada no mapa; null mostra a próxima
 
 // ---------- ajudas ----------
 function el(tag, props = {}, ...filhos) {
@@ -36,11 +37,16 @@ function mostrar(tela) {
 }
 const pontoDe = g => estado.pino(g[0].endereco) ?? { lat: g[0].lat, lon: g[0].lon };
 const temPonto = p => p.lat !== null && p.lon !== null;
-const nomeDe = g => {
+const ruaDe = g => g[0].endereco.split(',')[0].trim() || 'Endereço vazio na planilha';
+const numerosDe = g => {
   const nums = [...new Set(g.map(p => numero(p.endereco) ?? 'sem número'))];
-  const rua = g[0].endereco.split(',')[0].trim() || 'Endereço vazio na planilha';
-  return `${rua}, ${nums.length > 1 ? nums.slice(0, -1).join(', ') + ' e ' + nums.at(-1) : nums[0]}`;
+  return String(nums.length > 1 ? nums.slice(0, -1).join(', ') + ' e ' + nums.at(-1) : nums[0]);
 };
+const nomeDe = g => `${ruaDe(g)}, ${numerosDe(g)}`;
+const placa = g => el('div', { className: 'placa' },
+  el('div', { className: 'rua', textContent: ruaDe(g) }),
+  el('div', { className: 'numero' + (numerosDe(g).length > 11 ? ' longo' : ''), textContent: numerosDe(g) }),
+  el('div', { className: 'bairro', textContent: g[0].bairro ?? '' }));
 const complemento = e => e.split(',').slice(numero(e) === null ? 1 : 2).join(',').trim();
 
 // ---------- mapa ----------
@@ -126,7 +132,7 @@ function desenharDestino() {
   camada.clearLayers();
   for (const i of gruposParaCalcular()) {
     const p = pontoDe(gruposAtuais()[i]);
-    if (temPonto(p)) L.circleMarker([p.lat, p.lon], { radius: 4, color: '#12263a', interactive: false }).addTo(camada);
+    if (temPonto(p)) L.circleMarker([p.lat, p.lon], { radius: 4, color: '#0b3d91', interactive: false }).addTo(camada);
   }
   const ini = pontoEscolhido('inicio'), fim = pontoEscolhido('fim');
   if (ini) marca(ini, 'I', 'lugar', { interactive: false });
@@ -200,7 +206,7 @@ $('otimizar').onclick = async () => {
 // ---------- 4. rota ----------
 function abrirRota() {
   recalculando = false;
-  tocando = movendo = null;
+  tocando = movendo = aberta = null;
   mostrar('rota');
   desenharRota();
   enquadrar();
@@ -215,41 +221,52 @@ function listaPacotes(g) {
   const variosNumeros = new Set(g.map(p => numero(p.endereco))).size > 1;
   return el('ul', { className: 'pacotes' }, ...g.map(p => el('li', {},
     [variosNumeros ? 'nº ' + (numero(p.endereco) ?? 'sem número') : '', complemento(p.endereco)].filter(Boolean).join(', ') || null,
-    el('div', { className: 'codigo', textContent: `${p.seq === null ? 'Sem sequência' : 'Pacote ' + p.seq} · ${p.codigo}` }))));
+    el('div', { className: 'codigo', textContent: `${p.seq === null ? 'Sem sequência' : 'Pacote ' + p.seq}, ${p.codigo}` }))));
 }
-function linksNavegar(g) {
+function linkMaps(g) {
   const p = pontoDe(g);
-  const texto = encodeURIComponent(`${g[0].endereco}, ${g[0].cidade}`);
-  const waze = temPonto(p) ? `ll=${p.lat},${p.lon}` : 'q=' + texto;
-  const google = temPonto(p) ? `${p.lat},${p.lon}` : texto;
-  const link = (textContent, href) => el('a', { className: 'botao', textContent, href, target: '_blank', rel: 'noopener' });
-  return [link('Waze', `https://waze.com/ul?${waze}&navigate=yes`), link('Google Maps', `https://www.google.com/maps/dir/?api=1&destination=${google}&travelmode=driving`)];
+  const destino = temPonto(p) ? `${p.lat},${p.lon}` : encodeURIComponent(`${g[0].endereco}, ${g[0].cidade}`);
+  return el('a', { className: 'botao navegar', textContent: 'Abrir no Google Maps', href: `https://www.google.com/maps/dir/?api=1&destination=${destino}&travelmode=driving`, target: '_blank', rel: 'noopener' });
 }
-function cartao(i) {
+/** Na lista o endereço já está na linha tocada, então a placa só aparece no painel. */
+function cartao(i, comPlaca) {
   const g = rota.grupos[i], entregue = rota.entregues.includes(i);
+  const situacao = entregue ? 'Entregue' : rota.fora.includes(i) ? 'Fora do mapa' : '';
   return el('div', { className: 'cartao' },
-    el('div', { className: 'rua', textContent: nomeDe(g) }),
-    el('div', { className: 'dica', textContent: [plural(g.length, 'pacote', 'pacotes'), g[0].bairro, rota.fora.includes(i) ? 'Fora do mapa' : ''].filter(Boolean).join(' · ') }),
+    comPlaca ? placa(g) : null,
+    el('div', { className: 'situacao' }, el('span', { textContent: plural(g.length, 'pacote', 'pacotes') }), el('span', { textContent: situacao })),
     listaPacotes(g),
-    el('div', { className: 'linha' }, ...linksNavegar(g)),
-    botao(entregue ? 'Desfazer entrega' : 'Entregue', () => marcar(i), entregue ? '' : 'feito'),
-    botao('Corrigir pino', () => { movendo = i; desenharRota(); $('mapa').scrollIntoView({ block: 'center' }); avisar('Arraste o pino azul até o lugar certo.', true); }));
+    linkMaps(g),
+    botao(entregue ? 'Desfazer entrega' : 'Entregue', () => marcar(i), entregue ? '' : 'principal'),
+    botao('Corrigir pino', () => { movendo = i; desenharRota(); $('mapa').scrollIntoView({ block: 'center' }); avisar('Arraste o pino rosa até o lugar certo.', true); }, 'discreto'));
+}
+const proxima = () => rota.ordem.find(i => !rota.entregues.includes(i));
+/** Mostra os detalhes logo abaixo do mapa, sem levar a pessoa até a lista. */
+function abrirParada(i) {
+  aberta = i === proxima() ? null : i;
+  desenharRota();
+  $('proxima').scrollIntoView({ block: 'nearest' });
 }
 function marcar(i) {
   const entregues = rota.entregues.includes(i) ? rota.entregues.filter(x => x !== i) : [...rota.entregues, i];
+  const eraProxima = i === proxima();
   try {
     estado.salvarRota({ ...rota, entregues });
     rota = { ...rota, entregues };
+    aberta = null;
     desenharRota();
-    enquadrar();
+    if (eraProxima) enquadrar();
   } catch (e) { avisar(e.message, true); }
 }
 function desenharRota() {
   const total = rota.ordem.length, feitas = rota.entregues.length;
-  const atual = rota.ordem.find(i => !rota.entregues.includes(i));
+  const atual = proxima(), mostrada = aberta ?? atual;
   $('progresso').textContent = `${feitas} de ${plural(total, 'parada entregue', 'paradas entregues')}`;
-  $('totais').textContent = `Rota calculada: ${(rota.metros / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km, cerca de ${Math.max(1, Math.round(rota.segundos / 60))} min dirigindo, sem contar as paradas.`;
-  $('proxima').replaceChildren(atual === undefined ? el('p', { className: 'cartao rua', textContent: 'Todas as paradas foram entregues.' }) : cartao(atual));
+  $('totais').textContent = `${(rota.metros / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km, cerca de ${Math.max(1, Math.round(rota.segundos / 60))} min só dirigindo`;
+  $('barra').firstElementChild.style.width = 100 * feitas / total + '%';
+  $('titulo-parada').textContent = mostrada === undefined ? 'Rota concluída' : `${aberta === null ? 'Próxima parada:' : 'Parada'} ${rota.ordem.indexOf(mostrada) + 1} de ${total}`;
+  $('fechar-parada').hidden = aberta === null;
+  $('proxima').replaceChildren(mostrada === undefined ? el('p', { className: 'cartao', textContent: 'Todas as paradas foram entregues.' }) : cartao(mostrada, true));
   $('recalcular').disabled = atual === undefined;
 
   camada.clearLayers();
@@ -260,12 +277,12 @@ function desenharRota() {
         el('span', { className: 'ordem', textContent: k + 1 }),
         el('span', { className: 'nome', textContent: nomeDe(g) }),
         el('span', { className: 'dica', textContent: rota.fora.includes(i) ? 'Fora do mapa' : g.length > 1 ? g.length + ' pct' : '' })));
-    det.ontoggle = () => { if (det.open && det.childElementCount === 1) det.append(cartao(i)); };
+    det.ontoggle = () => { if (det.open && det.childElementCount === 1) det.append(cartao(i, false)); };
     let p = pontoDe(g);
     if (movendo === i && !temPonto(p)) { const c = mapa.getCenter(); p = { lat: c.lat, lon: c.lng }; }
     if (temPonto(p)) {
-      const m = marca(p, k + 1, movendo === i ? 'movel' : i === atual ? 'atual' : entregue ? 'pronto' : '', { draggable: movendo === i, zIndexOffset: movendo === i ? 2000 : i === atual ? 1000 : 0, title: 'Parada ' + (k + 1) });
-      m.on('click', () => { det.open = true; det.scrollIntoView({ block: 'center' }); });
+      const m = marca(p, k + 1, (movendo === i ? 'movel' : i === atual ? 'atual' : entregue ? 'pronto' : '') + (i === aberta ? ' aberto' : ''), { draggable: movendo === i, zIndexOffset: movendo === i ? 2000 : i === aberta ? 1500 : i === atual ? 1000 : 0, title: 'Parada ' + (k + 1) });
+      m.on('click', () => { if (movendo === null) abrirParada(i); });
       if (movendo === i) m.on('dragend', () => {
         const { lat, lng } = m.getLatLng();
         try {
@@ -281,6 +298,7 @@ function desenharRota() {
   if (rota.fim) marca(rota.fim, 'F', 'lugar', { interactive: false });
   $('lista').replaceChildren(...linhas);
 }
+$('fechar-parada').onclick = () => { aberta = null; desenharRota(); };
 $('recalcular').onclick = () => { recalculando = true; abrirDestino(); };
 $('nova').onclick = () => abrirEnviar();
 $('baixar').onclick = () => {

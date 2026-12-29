@@ -1,0 +1,1 @@
+[{ "relation": ["delegate_permission/common.handle_all_urls"], "target": { "namespace": "android_app", "package_name": "io.github.sincleyfelipe.rotas", "sha256_cert_fingerprints": ["EE:44:3A:BC:47:39:63:33:AB:1B:56:4B:58:8C:83:69:5C:58:B8:B4:23:06:30:87:68:E0:35:BC:F0:10:FC:6D"] } }]

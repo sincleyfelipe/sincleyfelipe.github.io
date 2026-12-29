@@ -1,44 +1,80 @@
-:root { --tinta: #12263a; --fundo: #f4f6f8; --papel: #fff; --linha: #c3ccd5; --acao: #b43c09; --suave: #4a5b6b; --ok: #1d6b3f; }
+/* A paleta e a letra vêm das placas de rua: azul de placa, amarelo de faixa, fonte Overpass (de sinalização). */
+@font-face { font-family: Overpass; src: url(vendor/overpass.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+:root { --placa: #0b3d91; --noite: #0a2145; --faixa: #ffc20e; --chao: #e6ebf2; --papel: #fff; --linha: #b9c5d6; --suave: #46597a; --ok: #0f6b45; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; background: var(--fundo); color: var(--tinta); font: 17px/1.45 system-ui, sans-serif; }
-.tela { max-width: 640px; margin: 0 auto; padding: 16px 16px 40px; display: flex; flex-direction: column; gap: 14px; }
-h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; }
-h2 { font-size: 1.1rem; margin: 10px 0 0; }
+body { margin: 0; background: var(--chao); color: var(--noite); font: 500 17px/1.4 Overpass, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+.tela { max-width: 640px; min-height: 100vh; margin: 0 auto; padding: 20px 16px 48px; display: flex; flex-direction: column; gap: 14px; }
+h1 { font-size: 1.9rem; font-weight: 800; line-height: 1.1; letter-spacing: -.02em; margin: 0; text-wrap: balance; }
+h2 { font-size: 1.25rem; font-weight: 800; margin: 18px 0 0; }
 p { margin: 0; }
+label { font-weight: 700; }
 .dica { color: var(--suave); }
-.botao { min-height: 48px; padding: 10px 14px; border: 2px solid var(--tinta); border-radius: 8px; background: var(--papel); color: var(--tinta); font: inherit; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; display: flex; align-items: center; justify-content: center; flex: 1 1 auto; }
+
+/* botões */
+.botao { min-height: 52px; padding: 12px 16px 9px; border: 0; border-radius: 10px; background: var(--papel); box-shadow: inset 0 0 0 2px var(--linha); color: var(--placa); font: inherit; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; display: flex; align-items: center; justify-content: center; flex: 1 1 auto; }
+.botao:active { background: #d5dfee; }
 .tela > .botao { flex: none; }
-.principal { background: var(--acao); border-color: var(--acao); color: #fff; }
-.feito { background: var(--ok); border-color: var(--ok); color: #fff; }
+.principal, .principal:active { background: var(--faixa); box-shadow: none; color: var(--noite); font-weight: 800; font-size: 1.1rem; }
+.navegar, .navegar:active { background: var(--placa); box-shadow: none; color: #fff; }
+.discreto { box-shadow: none; background: none; min-height: 48px; text-decoration: underline; text-underline-offset: 4px; }
 .botao:disabled { opacity: .55; cursor: wait; }
-:focus-visible, .escondido:focus-visible + .botao { outline: 3px solid #1769d2; outline-offset: 2px; }
+:focus-visible, .escondido:focus-visible + .botao { outline: 3px solid var(--noite); outline-offset: 3px; }
 .escondido { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.linha { display: flex; flex-wrap: wrap; gap: 8px; }
-select, input:not([type=file]) { width: 100%; min-height: 48px; padding: 8px 10px; font: inherit; color: inherit; background: var(--papel); border: 2px solid var(--linha); border-radius: 8px; }
+.linha { display: flex; flex-wrap: wrap; gap: 10px; }
+select, input:not([type=file]) { width: 100%; min-height: 52px; padding: 10px 12px 7px; font: inherit; color: inherit; background: var(--papel); border: 2px solid var(--linha); border-radius: 10px; }
 .linha input { flex: 1 1 180px; width: auto; }
-#aviso { position: sticky; top: 0; z-index: 1000; padding: 12px 16px; background: var(--tinta); color: #fff; }
-#mapa { height: 38vh; min-height: 240px; border: 1px solid var(--linha); border-radius: 8px; z-index: 0; }
+#aviso { position: sticky; top: 0; z-index: 1000; padding: 15px 16px 12px; background: var(--noite); color: #fff; font-weight: 600; }
+
+/* placa: rua e número, como na esquina */
+.placa { background: var(--placa); color: #fff; border-radius: 12px; padding: 16px 16px 12px; display: grid; gap: 2px; }
+.placa .rua { font-size: 1.2rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.placa .numero { font-size: 3rem; font-weight: 800; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.placa .numero.longo { font-size: 1.9rem; }
+.placa .bairro { color: #d5e2fa; }
+
+/* tela de envio */
+#tela-enviar { justify-content: center; gap: 18px; }
+#tela-enviar .placa { padding: 24px 20px 18px; border-radius: 16px; }
+#tela-enviar h1 { font-size: 2.6rem; }
+
+/* conferir */
+#repetidos { display: grid; gap: 14px; }
+.cartao { background: var(--papel); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.cartao > div > .rua { font-size: 1.15rem; font-weight: 800; }
+
+/* rota */
+#tela-rota { padding-top: 14px; gap: 12px; }
+#tela-rota h1 { font-size: 1.45rem; }
+#barra { height: 10px; border-radius: 5px; background: #c8d3e3; overflow: hidden; }
+#barra > div { height: 100%; width: 0; background: var(--ok); transition: width .3s; }
+#mapa { height: 40vh; min-height: 250px; border-radius: 14px; z-index: 0; font: inherit; }
 body > #mapa { display: none; }
-.cartao { background: var(--papel); border: 1px solid var(--linha); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-#proxima .cartao { border: 2px solid var(--acao); }
-#repetidos { display: flex; flex-direction: column; gap: 12px; }
-.rua { font-size: 1.2rem; font-weight: 700; overflow-wrap: anywhere; }
-.pacotes { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.pacotes li { overflow-wrap: anywhere; }
-.codigo { color: var(--suave); font-size: .9rem; font-variant-numeric: tabular-nums; }
-#lista { list-style: none; margin: 0; padding: 0; background: var(--papel); border: 1px solid var(--linha); border-radius: 8px; }
-#lista li + li { border-top: 1px solid var(--linha); }
-#lista .pacotes li { border: 0; }
-summary { min-height: 52px; padding: 10px 12px; display: flex; gap: 12px; align-items: center; cursor: pointer; list-style: none; }
+#mapa .leaflet-control-attribution { font-size: 11px; }
+#proxima .placa { margin: -14px -14px 0; border-radius: 14px 14px 0 0; }
+.situacao { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; }
+.cabeca { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; margin: -8px 0 -10px; }
+.cabeca h2 { margin: 0; }
+.cabeca .botao { flex: none; padding-right: 0; }
+.pacotes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pacotes li { overflow-wrap: anywhere; font-weight: 600; }
+.codigo { color: var(--suave); font-size: .92rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+#lista { list-style: none; margin: 0; padding: 0; background: var(--papel); border-radius: 14px; overflow: hidden; }
+#lista > li + li { border-top: 1px solid #d9e1ec; }
+#lista .cartao { padding-top: 2px; border-radius: 0; }
+summary { min-height: 56px; padding: 12px 14px 9px; display: flex; gap: 12px; align-items: center; cursor: pointer; list-style: none; }
 summary::-webkit-details-marker { display: none; }
-.ordem { min-width: 2.2em; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
-.nome { flex: 1; overflow-wrap: anywhere; }
-.entregue summary { color: var(--suave); }
-.entregue .nome { text-decoration: line-through; }
-#lista .cartao { border: 0; border-top: 1px solid var(--linha); border-radius: 0; }
-.pino { display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid #fff; background: var(--tinta); color: #fff; font: 700 12px/1 system-ui, sans-serif; box-shadow: 0 1px 3px #0008; }
-.pino.atual { background: var(--acao); }
-.pino.pronto { background: #7b8894; }
+.ordem { min-width: 2em; font-weight: 800; color: var(--placa); font-variant-numeric: tabular-nums; text-align: right; }
+.nome { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
+.entregue summary, .entregue .ordem { color: var(--suave); font-weight: 500; }
+.entregue .nome { text-decoration: line-through; font-weight: 500; }
+
+/* pinos */
+.pino { display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid #fff; background: var(--placa); color: #fff; font: 800 13px/1 Overpass, system-ui, sans-serif; padding-top: 2px; box-shadow: 0 1px 4px #0a214599; }
+.pino::after { content: ''; position: absolute; inset: -9px; } /* área de toque maior que o desenho */
+.pino.pronto { background: #7487a3; }
 .pino.lugar { background: var(--ok); }
-.pino.movel { background: #1769d2; }
+.pino.atual { background: var(--faixa); color: var(--noite); border-color: var(--noite); }
+.pino.aberto { outline: 4px solid var(--noite); }
+.pino.movel { background: #c2185b; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

@@ -1,3 +1,7 @@
 privado/
 *.xlsx
 *.csv
+*.p12
+chave*/
+build/
+.gradle/

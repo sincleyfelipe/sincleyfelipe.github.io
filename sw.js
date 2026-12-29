@@ -1,7 +1,7 @@
 // Guarda só os arquivos do app. Mude VERSAO a cada publicação para o celular baixar a nova.
-const VERSAO = 'app-rotas-1';
+const VERSAO = 'app-rotas-2';
 const ARQUIVOS = ['./', 'index.html', 'estilo.css', 'manifest.webmanifest', 'icone.png', 'dados/ruas-foz.json',
-  'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/xlsx.full.min.js',
+  'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/xlsx.full.min.js', 'vendor/overpass.woff2',
   ...['app', 'agrupar', 'planilha', 'estado', 'ruas', 'ordenar', 'calculo', 'calculo.worker'].map(n => `js/${n}.js`)];
 
 oninstall = e => e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS.map(a => new Request(a, { cache: 'reload' })))).then(() => skipWaiting()));
