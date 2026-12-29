@@ -71,6 +71,24 @@ const camada = L.layerGroup().addTo(mapa);
 new ResizeObserver(() => requestAnimationFrame(() => mapa.invalidateSize())).observe($('mapa')); // girar o celular ou dividir a tela muda o tamanho
 const icone = (texto, classe) => { const lado = texto.length > 2 ? 34 : 28; return L.divIcon({ className: 'pino ' + classe, html: el('span', { textContent: texto }), iconSize: [lado, lado] }); };
 const marca = (p, texto, classe, op = {}) => L.marker([p.lat, p.lon], { icon: icone(texto, classe), ...op }).addTo(camada);
+// Os pinos das paradas vão todos em um só canvas: um elemento por pino derrubava os FPS do celular pela metade.
+mapa.createPane('pinos').style.zIndex = 450;
+const telaPinos = L.canvas({ pane: 'pinos', padding: .3, tolerance: 8 });
+const CORES = { '': ['#0b3d91', '#fff', '#fff'], pronto: ['#7487a3', '#fff', '#fff'], atual: ['#ffc20e', '#0a2145', '#0a2145'] };
+// _updatePath e _ctx são internos do Leaflet 1.9.4, que fica fixo em vendor/.
+const Pino = L.CircleMarker.extend({
+  _updatePath() {
+    const { _ctx: c, _drawing } = this._renderer, { x, y } = this._point, r = this._radius, [cor, borda, letra] = CORES[this.options.classe];
+    if (!_drawing || this._empty()) return;
+    c.beginPath(); c.arc(x, y, r, 0, 2 * Math.PI);
+    c.fillStyle = cor; c.fill();
+    c.lineWidth = 2; c.strokeStyle = borda; c.stroke();
+    c.fillStyle = letra; c.font = '800 13px Overpass, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(this.options.texto, x, y + 1);
+  },
+});
+const pinos = L.layerGroup().addTo(mapa);
+document.fonts.load('800 13px Overpass').then(() => pinos.eachLayer(p => p.redraw())).catch(() => {});
 // Sem internet o fundo do mapa não carrega: desenha as ruas que já vêm no app.
 mapa.createPane('ruas').style.zIndex = 150;
 fundo.once('tileerror', async () => {
@@ -276,6 +294,7 @@ function abrirRota() {
   tocando = null;
   mostrar('rota');
   abrirFolha(false);
+  mostrarNota('nota-rota', rota.pacotes);
   desenharRota();
   enquadrar(true);
   navegar();
@@ -292,7 +311,7 @@ function enquadrar(seguir) {
 }
 
 // ---------- navegação ----------
-const camadaCaminho = L.layerGroup().addTo(mapa), camadaGps = L.layerGroup().addTo(mapa);
+const linhas = [['#fff', 11], ['#1a73e8', 7]].map(([color, weight]) => L.polyline([], { color, weight, interactive: false }).addTo(mapa)), camadaGps = L.layerGroup().addTo(mapa);
 let aqui = null, vigia = null, seguindo = true, aproximar = true, tocouMapa = 0;
 let caminho = null;  // { i, destino, de, linha, passos, metros, segundos }; sem "linha" quando não há rua por perto
 let pedindo = false, desvios = 0;
@@ -345,23 +364,22 @@ function guiar(seta, texto, resto = '') {
   $('resto').textContent = resto;
   $('guia').hidden = !texto;
 }
+const tracar = pontos => linhas.forEach(l => l.setLatLngs(pontos));
 /** Atualiza linha e instruções. Roda a cada leitura do GPS: não redesenha os pinos nem a lista. */
 function navegar() {
   if (!aqui || movendo || !rota || $('tela-rota').hidden) return;
-  camadaCaminho.clearLayers();
   const i = paradaAtual(rota), destino = i === null ? null : pontoDe(rota.grupos[i]);
-  if (i === null || rota.entregues.includes(i)) return guiar(null, '');
-  if (!temPonto(destino)) return guiar(null, 'A Shopee não mandou o ponto deste endereço. Toque em Corrigir pino.');
+  if (i === null || rota.entregues.includes(i)) { tracar([]); return guiar(null, ''); }
+  if (!temPonto(destino)) { tracar([]); return guiar(null, 'A Shopee não mandou o ponto deste endereço. Toque em Corrigir pino.'); }
   const reta = metrosEntre(aqui, destino);
   const mesmo = caminho?.i === i && caminho.destino.lat === destino.lat && caminho.destino.lon === destino.lon;
-  if (!mesmo || (!caminho.linha && metrosEntre(aqui, caminho.de) > 200)) { pedirCaminho(i, destino); if (!mesmo) return guiar('reto', 'Calculando o caminho...', distancia(reta)); }
-  if (!caminho.linha) return guiar(null, 'Sem caminho pelas ruas daqui', distancia(reta) + ' em linha reta');
+  if (!mesmo || (!caminho.linha && metrosEntre(aqui, caminho.de) > 200)) { pedirCaminho(i, destino); if (!mesmo) { tracar([]); return guiar('reto', 'Calculando o caminho...', distancia(reta)); } }
+  if (!caminho.linha) { tracar([]); return guiar(null, 'Sem caminho pelas ruas daqui', distancia(reta) + ' em linha reta'); }
   const a = acompanhar(caminho, aqui, caminho.andou);
   caminho.andou = a.andou;
   desvios = a.afastado > Math.max(40, aqui.erro) ? desvios + 1 : 0;
   if (desvios >= 3) { desvios = 0; pedirCaminho(i, destino); }
-  L.polyline(a.falta, { color: '#fff', weight: 11, interactive: false }).addTo(camadaCaminho);
-  L.polyline(a.falta, { color: '#1a73e8', weight: 7, interactive: false }).addTo(camadaCaminho);
+  tracar(a.falta);
   if (reta < 35 || a.resta < 25) return guiar('chegou', 'Você chegou', nomeDe(rota.grupos[i]));
   const resto = `${distancia(a.resta)}, ${Math.max(1, Math.round(caminho.segundos * a.resta / Math.max(1, caminho.metros) / 60))} min`;
   if (!a.passo) return guiar('reto', 'Siga em frente', resto);
@@ -463,7 +481,7 @@ function corrigirPino(i) {
   movendo = { i, ponto: temPonto(p) ? p : { lat: c.lat, lon: c.lng }, mudou: false };
   avisar('');
   abrirFolha(false);
-  camadaCaminho.clearLayers();
+  tracar([]);
   guiar(null, 'Toque no lugar certo do mapa ou arraste o pino rosa.');
   desenharRota();
   if (temPonto(p)) mapa.setView([p.lat, p.lon], 18, { animate: false });
@@ -548,32 +566,39 @@ function desenharRota() {
   $('recalcular').disabled = feitas === total;
 
   camada.clearLayers();
-  const linhas = rota.ordem.map(i => {
-    const g = rota.grupos[i], entregue = rota.entregues.includes(i);
+  pinos.clearLayers();
+  // Só o pino em correção fica no mapa, para os vizinhos não atrapalharem o toque.
+  if (movendo) marca(movendo.ponto, curta(rota.grupos[movendo.i]), 'movel', { draggable: true }).on('dragend', ({ target }) => {
+    const { lat, lng } = target.getLatLng();
+    moverPino({ lat, lon: lng });
+  });
+  else {
+    // A parada atual é desenhada por último, por cima das outras.
+    for (const k of [...rota.ordem.filter(k => k !== atual), ...(atual === null ? [] : [atual])]) {
+      const p = pontoDe(rota.grupos[k]), texto = curta(rota.grupos[k]);
+      if (temPonto(p)) new Pino([p.lat, p.lon], { renderer: telaPinos, radius: texto.length > 2 ? 16 : 13, texto, classe: k === atual ? 'atual' : rota.entregues.includes(k) ? 'pronto' : '' })
+        .on('click', () => irPara(k)).addTo(pinos);
+    }
+    if (rota.fim) marca(rota.fim, 'F', 'lugar', { interactive: false });
+  }
+  if (!$('lista').hidden) desenharLista();
+}
+/** Só é montada enquanto está aberta. */
+function desenharLista() {
+  $('lista').replaceChildren(...rota.ordem.map(i => {
+    const g = rota.grupos[i];
     const det = el('details', {},
       el('summary', {},
         el('span', { className: 'ordem', textContent: curta(g) }),
         el('span', { className: 'nome', textContent: nomeDe(g) }),
         el('span', { className: 'dica', textContent: rota.fora.includes(i) ? 'Fora do mapa' : g.length > 1 ? g.length + ' pct' : '' })));
     det.ontoggle = () => { if (det.open && det.childElementCount === 1) det.append(cartao(i)); };
-    const p = pontoDe(g);
-    if (!movendo && temPonto(p)) {
-      const m = marca(p, curta(g), (i === atual ? 'atual' : entregue ? 'pronto' : ''), { zIndexOffset: i === atual ? 1000 : 0, title: paradaDe(g) });
-      m.on('click', () => irPara(i));
-    }
-    return el('li', { className: entregue ? 'entregue' : '' }, det);
-  });
-  // Só o pino em correção fica no mapa, para os vizinhos não atrapalharem o toque.
-  if (movendo) marca(movendo.ponto, curta(rota.grupos[movendo.i]), 'movel', { draggable: true }).on('dragend', ({ target }) => {
-    const { lat, lng } = target.getLatLng();
-    moverPino({ lat, lon: lng });
-  });
-  else if (rota.fim) marca(rota.fim, 'F', 'lugar', { interactive: false });
-  $('lista').replaceChildren(...linhas);
-  mostrarNota('nota-rota', rota.pacotes);
+    return el('li', { className: rota.entregues.includes(i) ? 'entregue' : '' }, det);
+  }));
 }
 function mostrarLista(sim) {
   $('lista').hidden = !sim;
+  if (sim) desenharLista(); else $('lista').replaceChildren();
   $('ver-lista').textContent = sim ? 'Esconder a lista' : 'Ver todas as paradas';
   $('ver-lista').setAttribute('aria-expanded', sim);
 }
