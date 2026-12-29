@@ -31,6 +31,7 @@
 
 <main id="tela-conferir" class="tela" hidden>
   <h1 id="resumo"></h1>
+  <div id="nota-conferir" class="avaliacao"></div>
   <p id="texto-repetidos"></p>
   <div id="repetidos"></div>
   <button id="ir-destino" class="botao principal">Continuar</button>
@@ -62,30 +63,31 @@
 </main>
 
 <main id="tela-rota" class="tela" hidden>
+  <h1 class="escondido">Rota de entrega</h1>
   <div id="painel">
-    <div id="topo">
-      <h1 id="progresso"></h1>
-      <button id="mais" class="botao discreto">Opções</button>
-      <div id="barra" aria-hidden="true"><div></div></div>
-      <button id="atras" class="botao" hidden></button>
+    <div id="vaga-mapa-rota">
+      <div id="guia" hidden>
+        <svg id="seta" viewBox="0 0 28 32" aria-hidden="true"><path/></svg>
+        <div><strong id="manobra"></strong><span id="resto"></span></div>
+      </div>
+      <button id="centralizar" class="botao" hidden>Centralizar</button>
     </div>
-    <div id="vaga-mapa-rota"><button id="corrigir" class="botao">Corrigir pino</button></div>
-    <div id="passos">
-      <button id="anterior" class="botao" aria-label="Parada anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg></button>
-      <h2 id="titulo-parada" aria-live="polite"></h2>
-      <button id="seguinte" class="botao" aria-label="Parada seguinte"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg></button>
-    </div>
-    <section id="proxima" aria-labelledby="titulo-parada"></section>
-  </div>
-  <div id="opcoes">
-    <p id="totais" class="dica"></p>
-    <div class="linha">
-      <button id="recalcular" class="botao">Mudar a ordem</button>
-      <button id="baixar" class="botao">Baixar planilha</button>
-      <button id="nova" class="botao">Nova planilha</button>
-    </div>
-    <button id="ver-lista" class="botao" aria-controls="lista" aria-expanded="false">Ver todas as paradas</button>
-    <ol id="lista" hidden></ol>
+    <section id="folha" aria-label="Parada atual">
+      <button id="puxar" aria-expanded="false" aria-controls="detalhes"><span class="alca" aria-hidden="true"></span><span id="endereco"></span></button>
+      <div id="detalhes">
+        <div id="pacotes"></div>
+        <button id="atras" class="botao" hidden></button>
+        <div class="linha"><button id="anterior" class="botao">Anterior</button><button id="seguinte" class="botao">Próxima</button><button id="corrigir" class="botao">Corrigir pino</button></div>
+        <h2 id="progresso"></h2>
+        <div id="barra" aria-hidden="true"><div></div></div>
+        <p id="totais" class="dica"></p>
+        <button id="ver-lista" class="botao" aria-controls="lista" aria-expanded="false">Ver todas as paradas</button>
+        <ol id="lista" hidden></ol>
+        <div class="linha"><button id="recalcular" class="botao">Mudar a ordem</button><button id="baixar" class="botao">Baixar planilha</button><button id="nova" class="botao">Nova planilha</button></div>
+        <div id="nota-rota" class="avaliacao"></div>
+      </div>
+      <div id="acoes"></div>
+    </section>
   </div>
 </main>
 

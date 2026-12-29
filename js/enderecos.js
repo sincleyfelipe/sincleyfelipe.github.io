@@ -27,12 +27,3 @@ export function criarCorretor(nomes) {
     return possiveis.length === 1 ? possiveis[0][1] : texto;
   };
 }
-
-/** Destino para o Google Maps. Pelo endereço ele acha a casa; o ponto da Shopee costuma cair no meio da rua.
- *  O ponto só vai quando a pessoa corrigiu o pino ou quando falta o número da casa. */
-export function destinoGoogle(p, pinoCorrigido, corrigir) {
-  const n = numero(p.endereco), ponto = pinoCorrigido ?? (n === null && p.lat !== null && p.lon !== null ? p : null);
-  if (ponto) return `${ponto.lat},${ponto.lon}`;
-  const inicio = [[corrigir(p.endereco), n].filter(Boolean).join(', '), p.bairro].filter(Boolean).join(' - ');
-  return [inicio, `${p.cidade || 'Foz do Iguaçu'} - PR`, p.cep].filter(Boolean).join(', ');
-}

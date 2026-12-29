@@ -24,16 +24,16 @@ function alcance(viz, origem, n) {
 
 const idaEVolta = trechos => trechos.flatMap(({ a, b, m, s, mao }) => mao ? [[a, b, m, s]] : [[a, b, m, s], [b, a, m, s]]);
 
-export function montarGrafo({ pts, vias }) {
+export function montarGrafo({ pts, vias, nomes = [] }) {
   const n = pts.length / 2;
   const cos = Math.cos(pts[0] / 1e6 * Math.PI / 180);
   const y = new Float64Array(n), x = new Float64Array(n);
   for (let i = 0; i < n; i++) { y[i] = pts[2 * i] / 1e6 * M_GRAU; x[i] = pts[2 * i + 1] / 1e6 * M_GRAU * cos; }
   let trechos = [];
-  for (const [classe, sentido, nos] of vias) for (let i = 1; i < nos.length; i++) {
+  for (const [classe, sentido, nos, nome] of vias) for (let i = 1; i < nos.length; i++) {
     const [a, b] = sentido === -1 ? [nos[i], nos[i - 1]] : [nos[i - 1], nos[i]];
     const m = Math.hypot(y[a] - y[b], x[a] - x[b]);
-    trechos.push({ a, b, m, s: m / ((KMH[classe] ?? 25) / 3.6), mao: sentido !== 0 });
+    trechos.push({ a, b, m, s: m / ((KMH[classe] ?? 25) / 3.6), mao: sentido !== 0, nome: nomes[nome] ?? '' });
   }
   // Fica só a maior parte da malha em que se vai e volta de qualquer ponto.
   const arestas = idaEVolta(trechos);
@@ -50,7 +50,9 @@ export function montarGrafo({ pts, vias }) {
   const dentro = new Uint8Array(n);
   for (const k of nos) dentro[k] = 1;
   trechos = trechos.filter(t => dentro[t.a] && dentro[t.b]);
-  return { n, x, y, cos, trechos, arestas: idaEVolta(trechos), nos };
+  const grau = new Uint8Array(n);
+  for (const { a, b } of trechos) { grau[a]++; grau[b]++; }
+  return { n, x, y, cos, grau, trechos, arestas: idaEVolta(trechos), nos };
 }
 
 function encaixar(g, p) {
@@ -67,7 +69,7 @@ function encaixar(g, p) {
 }
 
 function caminhos(viz, n, origem, alvos) {
-  const T = new Float64Array(n).fill(Infinity), D = new Float64Array(n).fill(Infinity), feito = new Uint8Array(n);
+  const T = new Float64Array(n).fill(Infinity), D = new Float64Array(n).fill(Infinity), feito = new Uint8Array(n), veio = new Int32Array(n).fill(-1);
   const hT = [0], hN = [origem];
   const troca = (i, j) => { [hT[i], hT[j]] = [hT[j], hT[i]]; [hN[i], hN[j]] = [hN[j], hN[i]]; };
   T[origem] = D[origem] = 0;
@@ -88,19 +90,18 @@ function caminhos(viz, n, origem, alvos) {
     for (let k = viz.inicio[u]; k < viz.inicio[u + 1]; k++) {
       const v = viz.para[k], t = T[u] + viz.s[k];
       if (t < T[v]) {
-        T[v] = t; D[v] = D[u] + viz.m[k];
+        T[v] = t; D[v] = D[u] + viz.m[k]; veio[v] = u;
         hT.push(t); hN.push(v);
         for (let i = hT.length - 1; i > 0;) { const pai = (i - 1) >> 1; if (hT[pai] <= hT[i]) break; troca(i, pai); i = pai; }
       }
     }
   }
-  return { T, D };
+  return { T, D, veio };
 }
 
-/** tempo em segundos e dist em metros; "fora" lista pontos sem coordenada ou a mais de 300 m de uma rua. */
-export function matriz(g, pontos) {
+/** Liga os pontos à malha: cada ponto vira o nó g.n + i, no meio do trecho mais perto. */
+function ligar(g, pontos) {
   const encaixes = pontos.map(p => encaixar(g, p));
-  const fora = encaixes.flatMap((e, i) => e ? [] : [i]);
   const porTrecho = new Map();
   encaixes.forEach((e, i) => { if (e) porTrecho.set(e.t, [...(porTrecho.get(e.t) ?? []), { f: e.f, no: g.n + i }]); });
   const novos = [];
@@ -113,7 +114,14 @@ export function matriz(g, pontos) {
       novos.push({ ...pedaco, mao: t.mao && pedaco.m > 0 });
     }
   }
-  const n = g.n + pontos.length, viz = vizinhos(n, g.arestas.concat(idaEVolta(novos)));
+  const n = g.n + pontos.length;
+  return { encaixes, n, viz: vizinhos(n, g.arestas.concat(idaEVolta(novos))) };
+}
+
+/** tempo em segundos e dist em metros; "fora" lista pontos sem coordenada ou a mais de 300 m de uma rua. */
+export function matriz(g, pontos) {
+  const { encaixes, n, viz } = ligar(g, pontos);
+  const fora = encaixes.flatMap((e, i) => e ? [] : [i]);
   const alvos = encaixes.flatMap((e, i) => e ? [g.n + i] : []);
   const tempo = [], dist = [];
   encaixes.forEach((e, i) => {
@@ -122,4 +130,32 @@ export function matriz(g, pontos) {
     dist.push(pontos.map((_, j) => r ? r.D[g.n + j] : Infinity));
   });
   return { tempo, dist, fora };
+}
+
+/** Caminho desenhável de um ponto a outro, com as curvas; null se um dos dois está longe de qualquer rua.
+ *  shortcut: não conhece conversões proibidas nem o sentido do carro; trocar a base de ruas se isso atrapalhar. */
+export function trajeto(g, de, ate) {
+  const { encaixes, n, viz } = ligar(g, [de, ate]);
+  if (encaixes.includes(null)) return null;
+  const origem = g.n, alvo = g.n + 1, { T, D, veio } = caminhos(viz, n, origem, [alvo]);
+  if (!Number.isFinite(T[alvo])) return null;
+  const nos = [alvo];
+  while (nos[0] !== origem) nos.unshift(veio[nos[0]]);
+  const xy = nos.map(k => {
+    if (k < g.n) return [g.x[k], g.y[k]];
+    const { t, f } = encaixes[k - g.n];
+    return [g.x[t.a] + f * (g.x[t.b] - g.x[t.a]), g.y[t.a] + f * (g.y[t.b] - g.y[t.a])];
+  });
+  const par = new Map();
+  for (let i = 1; i < nos.length; i++) par.set(Math.min(nos[i - 1], nos[i]) + '|' + Math.max(nos[i - 1], nos[i]), '');
+  for (const t of g.trechos) { const c = Math.min(t.a, t.b) + '|' + Math.max(t.a, t.b); if (par.has(c)) par.set(c, t.nome); }
+  const nomeDe = i => nos[i] >= g.n ? encaixes[nos[i] - g.n].t.nome : nos[i + 1] >= g.n ? encaixes[nos[i + 1] - g.n].t.nome : par.get(Math.min(nos[i], nos[i + 1]) + '|' + Math.max(nos[i], nos[i + 1]));
+  const passos = [];
+  for (let i = 1; i < nos.length - 1; i++) {
+    if (nos[i] >= g.n || g.grau[nos[i]] < 3) continue; // curva da própria rua não é conversão
+    const [ax, ay] = [xy[i][0] - xy[i - 1][0], xy[i][1] - xy[i - 1][1]], [bx, by] = [xy[i + 1][0] - xy[i][0], xy[i + 1][1] - xy[i][1]];
+    const giro = Math.atan2(ax * by - ay * bx, ax * bx + ay * by) * 180 / Math.PI;
+    if (Math.abs(giro) >= 35) passos.push({ i, tipo: Math.abs(giro) > 150 ? 'retorno' : giro > 0 ? 'esquerda' : 'direita', rua: nomeDe(i) ?? '' });
+  }
+  return { linha: xy.map(([x, y]) => [y / M_GRAU, x / M_GRAU / g.cos]), passos, metros: D[alvo], segundos: T[alvo] };
 }

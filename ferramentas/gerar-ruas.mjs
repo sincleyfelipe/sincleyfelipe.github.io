@@ -15,13 +15,14 @@ for (const e of elements) if (e.type === 'node') {
   pts.push(Math.round(e.lat * 1e6), Math.round(e.lon * 1e6));
 }
 const proibido = v => v === 'private' || v === 'no';
+const nomes = [...new Set(elements.map(e => e.tags?.name).filter(Boolean))].sort();
 const vias = elements.filter(e => e.type === 'way' && !proibido(e.tags.access)).map(({ tags, nodes }) => [
   tags.highway.replace('_link', ''),
   tags.oneway === '-1' ? -1 : tags.oneway === 'yes' || tags.junction === 'roundabout' || (tags.highway === 'motorway' && tags.oneway !== 'no') ? 1 : 0,
   nodes.map(n => indice.get(n)),
+  nomes.indexOf(tags.name), // -1: rua sem nome
 ]);
 if (vias.length < 5000) throw new Error(`Vieram só ${vias.length} vias; o arquivo atual foi mantido.`);
-writeFileSync(new URL('../dados/ruas-foz.json', import.meta.url), JSON.stringify({ geradoEm: new Date().toISOString().slice(0, 10), pts, vias }));
-const nomes = [...new Set(elements.map(e => e.tags?.name).filter(Boolean))].sort();
+writeFileSync(new URL('../dados/ruas-foz.json', import.meta.url), JSON.stringify({ geradoEm: new Date().toISOString().slice(0, 10), pts, vias, nomes }));
 writeFileSync(new URL('../dados/nomes-ruas.json', import.meta.url), JSON.stringify(nomes));
 console.log(`${nomes.length} nomes, ${vias.length} vias, ${pts.length / 2} pontos`);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { criarCorretor, destinoGoogle } from '../js/enderecos.js';
+import { criarCorretor } from '../js/enderecos.js';
 const corrigir = criarCorretor(['Rua Cedro', 'Rua Água Clara', 'Rua João Maria Nunes', 'Rua Ana Lima', 'Rua Ana Lopes', 'Travessa Bagre', 'Avenida Marechal Flores', 'Rua José B Reis']);
 test('nome de rua corrigido', () => {
   const casos = {
@@ -11,11 +11,4 @@ test('nome de rua corrigido', () => {
     'RUA NOVA DO SUL, 2': 'Rua Nova do Sul', 'Rua Dr Silva, 1': 'Rua Doutor Silva', ', 10': '', '': '',
   };
   for (const [e, s] of Object.entries(casos)) assert.equal(corrigir(e), s, e);
-});
-const p = { endereco: 'R Cedro, 12-B, casa 2', bairro: 'Centro', cidade: 'Foz do Iguaçu', cep: '85850-000', lat: -25.5, lon: -54.5 };
-test('Google recebe o endereço, sem o complemento', () => assert.equal(destinoGoogle(p, null, corrigir), 'Rua Cedro, 12-B - Centro, Foz do Iguaçu - PR, 85850-000'));
-test('Google recebe o ponto quando o pino foi corrigido ou não há número', () => {
-  assert.equal(destinoGoogle(p, { lat: -25.1, lon: -54.1 }, corrigir), '-25.1,-54.1');
-  assert.equal(destinoGoogle({ ...p, endereco: 'Rua Cedro, S/N' }, null, corrigir), '-25.5,-54.5');
-  assert.equal(destinoGoogle({ ...p, endereco: 'Rua Cedro', bairro: '', cep: '', lat: null, lon: null }, null, corrigir), 'Rua Cedro, Foz do Iguaçu - PR');
 });

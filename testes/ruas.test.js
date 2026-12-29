@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { montarGrafo, matriz } from '../js/ruas.js';
+import { montarGrafo, matriz, trajeto } from '../js/ruas.js';
 // Quarteirão de ~100 m: A(0) B(1) C(2) D(3); A->B é mão única. E-F(4,5) é um trecho solto ao norte.
 const g6 = 1e6, lat = -25.58, lon = -54.58, d = 0.0009, dl = 0.000997;
 const pts = [[lat, lon], [lat, lon + dl], [lat - d, lon + dl], [lat - d, lon], [lat + .0002, lon], [lat + .0002, lon + dl]].flat().map(x => Math.round(x * g6));
@@ -37,4 +37,18 @@ test('mapa real: tudo alcança tudo', t => {
   assert.deepEqual(r.fora, []);
   assert.ok(r.tempo.flat().every(Number.isFinite));
   t.diagnostic(`matriz em ${Date.now() - t0} ms`);
+});
+
+test('trajeto respeita a mão, diz as curvas e o nome da rua', () => {
+  // cruz: 0-1-2 na horizontal (Rua Reta), 1-3 para o sul (Rua Sul), 1-4 para o norte; volta 3-2 para fechar a malha
+  const c = [[lat, lon], [lat, lon + dl], [lat, lon + 2 * dl], [lat - d, lon + dl], [lat + d, lon + dl]].flat().map(x => Math.round(x * g6));
+  const g = montarGrafo({ pts: c, nomes: ['Rua Reta', 'Rua Sul'], vias: [['residential', 0, [0, 1, 2], 0], ['residential', 0, [4, 1, 3], 1], ['residential', 0, [3, 2], -1]] });
+  const sul = trajeto(g, P(0, dl * .1), P(-d * .8, dl));
+  assert.deepEqual(sul.passos.map(p => [p.tipo, p.rua]), [['direita', 'Rua Sul']]);
+  assert.ok(Math.abs(sul.metros - 170) < 4, sul.metros);
+  assert.ok(Math.abs(sul.linha.at(-1)[0] - (lat - d * .8)) < 1e-6);
+  assert.deepEqual(trajeto(g, P(0, dl * .1), P(d * .8, dl)).passos.map(p => p.tipo), ['esquerda']);
+  assert.deepEqual(trajeto(g, P(0, dl * .1), P(0, dl * 1.9)).passos, []);
+  assert.ok(trajeto(grafo, P(0, dl * .75), P(0, dl * .25)).metros > 340); // contramão: dá a volta
+  assert.equal(trajeto(g, { lat: -20, lon: -50 }, P(0, 0)), null);
 });

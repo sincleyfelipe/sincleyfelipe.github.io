@@ -1,6 +1,6 @@
 # Minhas rotas
 
-App pessoal: lê a planilha da Shopee, agrupa as paradas, pergunta se você quer otimizar a ordem ou manter a da Shopee, abre cada endereço no Google Maps e acompanha as entregas em Foz do Iguaçu. Tudo roda no aparelho.
+App pessoal: lê a planilha da Shopee, agrupa as paradas, dá uma nota de 1 a 10 para a rota, pergunta se você quer otimizar a ordem ou manter a da Shopee e navega até cada parada no próprio mapa, em Foz do Iguaçu. Tudo roda no aparelho.
 
 - **Testar:** `npm test` (Node 26). Para comparar com planilhas reais, coloque os pares em `privado/`, que fica fora do Git.
 - **Abrir no computador:** `python -m http.server 8123 --bind 127.0.0.1` nesta pasta e acesse `http://localhost:8123`.
