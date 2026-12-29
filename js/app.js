@@ -162,7 +162,7 @@ $('cancelar-destino').onclick = () => recalculando ? abrirRota() : abrirConferir
 const localizar = () => new Promise((ok, erro) => {
   const falha = () => erro(new Error('Não consegui sua localização. Escolha um lugar salvo ou toque no mapa.'));
   if (!navigator.geolocation) return falha();
-  navigator.geolocation.getCurrentPosition(({ coords }) => ok({ lat: coords.latitude, lon: coords.longitude }), falha, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+  navigator.geolocation.getCurrentPosition(({ coords }) => ok({ lat: coords.latitude, lon: coords.longitude }), falha, { enableHighAccuracy: true, timeout: 30000, maximumAge: 60000 });
 });
 let worker;
 const calcular = pedido => new Promise((ok, erro) => {
