@@ -292,6 +292,8 @@ function terminarPino(gravar, texto) {
     movendo = null;
     aberta = i === proxima() ? null : i;
     desenharRota();
+    const p = pontoDe(rota.grupos[i]);
+    if (temPonto(p)) mapa.setView([p.lat, p.lon], 17, { animate: false }); else enquadrar();
     avisar(texto);
   } catch (e) { avisar(e.message, true); }
 }
