@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:label="Minhas rotas" android:icon="@drawable/icone" android:allowBackup="false" android:theme="@android:style/Theme.Translucent.NoTitleBar">
+    <application android:label="Minhas rotas" android:icon="@drawable/icone" android:allowBackup="false" android:manageSpaceActivity="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar">
         <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />
         <activity android:name="com.google.androidbrowserhelper.trusted.LauncherActivity" android:exported="true">
             <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://sincleyfelipe.github.io/index.html" />
@@ -16,5 +16,10 @@
                 <data android:scheme="https" android:host="sincleyfelipe.github.io" />
             </intent-filter>
         </activity>
+        <!-- A biblioteca exige estas duas; sem a primeira o app fecha ao abrir. -->
+        <activity android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity">
+            <meta-data android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL" android:value="https://sincleyfelipe.github.io/index.html" />
+        </activity>
+        <activity android:name="com.google.androidbrowserhelper.trusted.FocusActivity" />
     </application>
 </manifest>
