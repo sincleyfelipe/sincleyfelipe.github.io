@@ -1,3 +1,4 @@
+import { posicionar, rotulo } from './rotulos.js';
 import { agrupar, repetidos, juntar, numero } from './agrupar.js';
 import { lerPlanilha, linhasRotaBote, gerarXlsx } from './planilha.js';
 import { criarEstado } from './estado.js';
@@ -73,9 +74,34 @@ const icone = (texto, classe) => { const lado = texto.length > 2 ? 34 : 28; retu
 const marca = (p, texto, classe, op = {}) => L.marker([p.lat, p.lon], { icon: icone(texto, classe), ...op }).addTo(camada);
 // Os pinos das paradas vão todos em um só canvas: um elemento por pino derrubava os FPS do celular pela metade.
 mapa.createPane('pinos').style.zIndex = 450;
-const telaPinos = L.canvas({ pane: 'pinos', padding: .3, tolerance: 8 });
+/** Desenha os pinos e, de perto, o endereço ao lado de cada um. */
+const TelaPinos = L.Canvas.extend({
+  // Sempre a tela inteira: apagar só um pedaço cortaria os endereços ao meio.
+  _redraw() { this._redrawBounds = null; L.Canvas.prototype._redraw.call(this); },
+  _draw() {
+    L.Canvas.prototype._draw.call(this);
+    const c = this._ctx, todos = Object.values(this._layers), perto = mapa.getZoom() >= 17; // mais longe que isso vira um amontoado de texto
+    for (const p of todos) p._caixa = null;
+    if (!perto) return;
+    c.save();
+    c.font = '700 13px Overpass, system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
+    c.lineWidth = 4; c.lineJoin = 'round'; c.strokeStyle = '#fff';
+    const vez = { atual: 0, '': 1, pronto: 2 };
+    todos.sort((a, b) => vez[a.options.classe] - vez[b.options.classe]);
+    const caixas = posicionar(todos.map(p => ({ x: p._point.x, y: p._point.y, r: p._radius, largura: c.measureText(p.options.endereco).width })));
+    todos.forEach((p, i) => {
+      const k = p._caixa = caixas[i];
+      if (!k || !this._bounds.intersects([[k.x, k.y], [k.x + k.l, k.y + k.a]])) return;
+      c.fillStyle = p.options.classe === 'pronto' ? '#5c6f8c' : '#0a2145';
+      c.strokeText(p.options.endereco, k.x, k.y + k.a / 2 + 1);
+      c.fillText(p.options.endereco, k.x, k.y + k.a / 2 + 1);
+    });
+    c.restore();
+  },
+});
+const telaPinos = new TelaPinos({ pane: 'pinos', padding: .3, tolerance: 8 });
 const CORES = { '': ['#0b3d91', '#fff', '#fff'], pronto: ['#7487a3', '#fff', '#fff'], atual: ['#ffc20e', '#0a2145', '#0a2145'] };
-// _updatePath e _ctx são internos do Leaflet 1.9.4, que fica fixo em vendor/.
+// Os nomes com _ são internos do Leaflet 1.9.4, que fica fixo em vendor/.
 const Pino = L.CircleMarker.extend({
   _updatePath() {
     const { _ctx: c, _drawing } = this._renderer, { x, y } = this._point, r = this._radius, [cor, borda, letra] = CORES[this.options.classe];
@@ -86,9 +112,14 @@ const Pino = L.CircleMarker.extend({
     c.fillStyle = letra; c.font = '800 13px Overpass, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillText(this.options.texto, x, y + 1);
   },
+  // Tocar no endereço vale como tocar no pino.
+  _containsPoint(p) {
+    const k = this._caixa;
+    return L.CircleMarker.prototype._containsPoint.call(this, p) || !!k && p.x >= k.x && p.x <= k.x + k.l && p.y >= k.y && p.y <= k.y + k.a;
+  },
 });
 const pinos = L.layerGroup().addTo(mapa);
-document.fonts.load('800 13px Overpass').then(() => pinos.eachLayer(p => p.redraw())).catch(() => {});
+Promise.all(['800', '700'].map(peso => document.fonts.load(peso + ' 13px Overpass'))).then(() => pinos.eachLayer(p => p.redraw())).catch(() => {});
 // Sem internet o fundo do mapa não carrega: desenha as ruas que já vêm no app.
 mapa.createPane('ruas').style.zIndex = 150;
 fundo.once('tileerror', async () => {
@@ -576,7 +607,7 @@ function desenharRota() {
     // A parada atual é desenhada por último, por cima das outras.
     for (const k of [...rota.ordem.filter(k => k !== atual), ...(atual === null ? [] : [atual])]) {
       const p = pontoDe(rota.grupos[k]), texto = curta(rota.grupos[k]);
-      if (temPonto(p)) new Pino([p.lat, p.lon], { renderer: telaPinos, radius: texto.length > 2 ? 16 : 13, texto, classe: k === atual ? 'atual' : rota.entregues.includes(k) ? 'pronto' : '' })
+      if (temPonto(p)) new Pino([p.lat, p.lon], { renderer: telaPinos, radius: texto.length > 2 ? 16 : 13, texto, endereco: rotulo(ruaDe(rota.grupos[k]), [...new Set(rota.grupos[k].map(p => numero(p.endereco)))]), classe: k === atual ? 'atual' : rota.entregues.includes(k) ? 'pronto' : '' })
         .on('click', () => irPara(k)).addTo(pinos);
     }
     if (rota.fim) marca(rota.fim, 'F', 'lugar', { interactive: false });
