@@ -42,10 +42,12 @@ function mostrar(tela) {
 const pontoDe = g => estado.pino(g[0].endereco) ?? { lat: g[0].lat, lon: g[0].lon };
 const temPonto = p => p.lat !== null && p.lon !== null;
 const ruaDe = g => corrigir(g[0].endereco) || 'Endereço vazio na planilha';
-const numerosDe = g => {
-  const nums = [...new Set(g.map(p => numero(p.endereco) ?? 'sem número'))];
-  return String(nums.length > 1 ? nums.slice(0, -1).join(', ') + ' e ' + nums.at(-1) : nums[0]);
+const juntos = valores => {
+  const v = [...new Set(valores)];
+  return String(v.length > 1 ? v.slice(0, -1).join(', ') + ' e ' + v.at(-1) : v[0]);
 };
+const numerosDe = g => juntos(g.map(p => numero(p.endereco) ?? 'sem número'));
+const paradaShopee = g => juntos(g.map(p => p.parada ?? 'sem número'));
 const nomeDe = g => `${ruaDe(g)}, ${numerosDe(g)}`;
 const placa = g => el('div', { className: 'placa' },
   el('div', { className: 'rua', textContent: ruaDe(g) }),
@@ -252,6 +254,7 @@ function cartao(i, comPlaca) {
   const situacao = entregue ? 'Entregue' : rota.fora.includes(i) ? 'Fora do mapa' : estado.pino(g[0].endereco) ? 'Pino corrigido' : '';
   return el('div', { className: 'cartao' },
     comPlaca ? placa(g) : null,
+    el('div', { className: 'parada-shopee' }, 'Parada da Shopee: ', el('strong', { textContent: paradaShopee(g) })),
     el('div', { className: 'situacao' }, el('span', { textContent: plural(g.length, 'pacote', 'pacotes') }), el('span', { textContent: situacao })),
     listaPacotes(g),
     linkMaps(g),
@@ -362,6 +365,12 @@ function desenharRota() {
   else if (rota.fim) marca(rota.fim, 'F', 'lugar', { interactive: false });
   $('lista').replaceChildren(...linhas);
 }
+function mostrarLista(sim) {
+  $('lista').hidden = !sim;
+  $('ver-lista').textContent = sim ? 'Esconder a lista' : 'Ver todas as paradas';
+  $('ver-lista').setAttribute('aria-expanded', sim);
+}
+$('ver-lista').onclick = () => mostrarLista($('lista').hidden);
 $('fechar-parada').onclick = () => { aberta = null; desenharRota(); };
 $('recalcular').onclick = () => { recalculando = true; abrirOrdem(); };
 $('nova').onclick = () => abrirEnviar();

@@ -59,6 +59,8 @@ select, input:not([type=file]) { width: 100%; min-height: 52px; padding: 10px 12
 body > #mapa { display: none; }
 #mapa .leaflet-control-attribution { font-size: 11px; }
 #proxima .placa { margin: -14px -14px 0; border-radius: 14px 14px 0 0; }
+.parada-shopee { font-weight: 700; }
+.parada-shopee strong { font-size: 1.5rem; font-weight: 800; line-height: 1; margin-left: 4px; }
 .situacao { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; }
 .cabeca { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; margin: -8px 0 -10px; }
 .cabeca h2 { margin: 0; }
@@ -66,6 +68,7 @@ body > #mapa { display: none; }
 .pacotes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .pacotes li { overflow-wrap: anywhere; font-weight: 600; }
 .codigo { color: var(--suave); font-size: .92rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+#ver-lista[aria-expanded="true"] { position: sticky; top: 8px; z-index: 1; box-shadow: 0 4px 12px rgb(10 33 69 / .25); }
 #lista { list-style: none; margin: 0; padding: 0; background: var(--papel); border-radius: 14px; overflow: hidden; }
 #lista > li + li { border-top: 1px solid #d9e1ec; }
 #lista .cartao { padding-top: 2px; border-radius: 0; }
