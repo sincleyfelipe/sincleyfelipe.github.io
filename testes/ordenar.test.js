@@ -14,12 +14,12 @@ test('fim escolhido fica por último e nada some', () => {
 });
 test('igual à força bruta com mão única', () => {
   const r = semente();
-  for (const fim of [null, 7]) for (let k = 0; k < 5; k++) {
+  for (const fim of [null, 7]) for (let k = 0; k < 20; k++) { // muitos casos: a primeira versão ficava presa em cerca de 1 a cada 40
     const T = Array.from({ length: 8 }, (_, i) => Array.from({ length: 8 }, (_, j) => i === j ? 0 : 1 + r() * 100));
     let melhor = Infinity;
     const busca = (o, livres) => { if (!livres.length) melhor = Math.min(melhor, custo(fim === null ? o : [...o, fim], T)); livres.forEach(v => busca([...o, v], livres.filter(x => x !== v))); };
     busca([0], [1, 2, 3, 4, 5, 6, 7].filter(x => x !== fim));
-    const o = ordenar(T, { inicio: 0, fim, ms: 100, sorteio: r });
+    const o = ordenar(T, { inicio: 0, fim, ms: 60, sorteio: r });
     assert.ok(Math.abs(custo(o, T) - melhor) < 1e-6, `${custo(o, T)} x ${melhor}`);
   }
 });

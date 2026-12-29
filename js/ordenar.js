@@ -46,12 +46,20 @@ export function ordenar(tempo, { inicio, fim, ms, sorteio = Math.random }) {
     }
   }
 
-  let melhor = melhorar(rota), menor = custo(melhor);
+  let melhor = melhorar(rota), menor = custo(melhor), base = melhor, parado = 0;
   while (ultimo >= 3 && Date.now() < limite) {
-    const [a, b, c] = [0, 0, 0].map(() => 1 + Math.floor(sorteio() * (ultimo + 1))).sort((x, y) => x - y);
-    const o = melhorar([...melhor.slice(0, a), ...melhor.slice(b, c), ...melhor.slice(a, b), ...melhor.slice(c)]);
+    // Partir só da melhor rota prende a busca: aceita bases até 3% piores e, se nada melhorar, uma bem diferente.
+    const cortes = ++parado % 100 === 0 ? 5 : 1;
+    let o = base;
+    for (let k = 0; k < cortes; k++) {
+      const [a, b, c] = [0, 0, 0].map(() => 1 + Math.floor(sorteio() * (ultimo + 1))).sort((x, y) => x - y);
+      o = [...o.slice(0, a), ...o.slice(b, c), ...o.slice(a, b), ...o.slice(c)];
+    }
+    o = melhorar(o);
     const t = custo(o);
-    if (t < menor - 1e-6) { melhor = o; menor = t; }
+    if (t < menor - 1e-6) { melhor = base = o; menor = t; parado = 0; }
+    else if (t <= menor * 1.03 || cortes > 1) base = o;
+    else if (parado % 20 === 0) base = melhor;
   }
   return melhor;
 }
