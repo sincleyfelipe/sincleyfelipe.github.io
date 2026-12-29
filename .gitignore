@@ -5,3 +5,7 @@ privado/
 chave*/
 build/
 .gradle/
+# contexto do projeto: fica só neste computador, o repositório é público
+CLAUDE.md
+.claude/
+graphify-out/

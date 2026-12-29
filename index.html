@@ -36,6 +36,14 @@
   <button id="ir-destino" class="botao principal">Continuar</button>
 </main>
 
+<main id="tela-ordem" class="tela" hidden>
+  <h1>Em que ordem você quer entregar?</h1>
+  <p id="resumo-ordem" class="dica"></p>
+  <button id="ordem-otimizar" class="escolha"><strong>Otimizar a ordem</strong><span>O app calcula o caminho mais rápido. Você escolhe onde começa e onde termina.</span></button>
+  <button id="ordem-shopee" class="escolha"><strong>Manter a ordem da Shopee</strong><span>Mesma sequência da planilha, com as paradas agrupadas e os endereços corrigidos.</span></button>
+  <button id="cancelar-ordem" class="botao">Voltar</button>
+</main>
+
 <main id="tela-destino" class="tela" hidden>
   <h1>Início e fim</h1>
   <label for="inicio">De onde começo</label>
@@ -64,7 +72,7 @@
   </div>
   <section id="proxima" aria-labelledby="titulo-parada" aria-live="polite"></section>
   <div class="linha">
-    <button id="recalcular" class="botao">Recalcular</button>
+    <button id="recalcular" class="botao">Mudar a ordem</button>
     <button id="baixar" class="botao">Baixar planilha</button>
     <button id="nova" class="botao">Nova planilha</button>
   </div>

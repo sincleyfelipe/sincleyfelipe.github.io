@@ -1,4 +1,4 @@
-// Baixa as ruas de Foz do Iguaçu do OpenStreetMap e grava dados/ruas-foz.json. Uso: node ferramentas/gerar-ruas.mjs
+// Baixa as ruas de Foz do Iguaçu do OpenStreetMap e grava dados/ruas-foz.json e dados/nomes-ruas.json. Uso: node ferramentas/gerar-ruas.mjs
 import { writeFileSync } from 'node:fs';
 const CAIXA = '-25.70,-54.62,-25.38,-54.44';
 const CLASSES = 'motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|(motorway|trunk|primary|secondary|tertiary)_link';
@@ -22,4 +22,6 @@ const vias = elements.filter(e => e.type === 'way' && !proibido(e.tags.access)).
 ]);
 if (vias.length < 5000) throw new Error(`Vieram só ${vias.length} vias; o arquivo atual foi mantido.`);
 writeFileSync(new URL('../dados/ruas-foz.json', import.meta.url), JSON.stringify({ geradoEm: new Date().toISOString().slice(0, 10), pts, vias }));
-console.log(`${vias.length} vias, ${pts.length / 2} pontos`);
+const nomes = [...new Set(elements.map(e => e.tags?.name).filter(Boolean))].sort();
+writeFileSync(new URL('../dados/nomes-ruas.json', import.meta.url), JSON.stringify(nomes));
+console.log(`${nomes.length} nomes, ${vias.length} vias, ${pts.length / 2} pontos`);

@@ -42,3 +42,12 @@ test('calcular separa o que está fora do mapa e recusa início fora', () => {
   assert.throws(() => calcular(grafo, { pontos: [P(-54.572)], inicio: P(-54.58), fim: longe }, 50), /final está fora/);
   assert.deepEqual(calcular(grafo, { pontos: [longe], inicio: P(-54.58), fim: null }, 50).ordem, []);
 });
+test('manter a ordem da Shopee: só mede, sem pedir início', () => {
+  const grafo = montarGrafo({ pts: [-25.58, -54.58, -25.58, -54.57].map(x => Math.round(x * 1e6)), vias: [['residential', 0, [0, 1]]] });
+  const P = lon => ({ lat: -25.58, lon }), longe = { lat: -20, lon: -50 };
+  const r = calcular(grafo, { pontos: [P(-54.576), longe, P(-54.572), P(-54.574)], manter: true }, 50);
+  assert.deepEqual(r.ordem, [0, 2, 3]);
+  assert.deepEqual(r.fora, [1]);
+  assert.ok(r.metros > 500 && r.metros < 700, String(r.metros));
+  assert.deepEqual(calcular(grafo, { pontos: [longe], manter: true }, 50), { ordem: [], fora: [0], metros: 0, segundos: 0 });
+});

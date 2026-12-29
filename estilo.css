@@ -43,6 +43,13 @@ select, input:not([type=file]) { width: 100%; min-height: 52px; padding: 10px 12
 .cartao { background: var(--papel); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
 .cartao > div > .rua { font-size: 1.15rem; font-weight: 800; }
 
+/* escolha da ordem */
+.escolha { display: grid; gap: 4px; padding: 20px 18px 16px; border: 0; border-radius: 14px; background: var(--placa); color: #fff; font: inherit; text-align: left; cursor: pointer; }
+.escolha strong { font-size: 1.35rem; font-weight: 800; line-height: 1.2; }
+.escolha span { color: #d5e2fa; }
+.escolha:active { background: var(--noite); }
+.escolha:disabled { opacity: .55; cursor: wait; }
+
 /* rota */
 #tela-rota { padding-top: 14px; gap: 12px; }
 #tela-rota h1 { font-size: 1.45rem; }

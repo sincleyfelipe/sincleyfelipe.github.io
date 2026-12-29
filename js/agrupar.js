@@ -4,7 +4,7 @@ const DISTANCIA_M = 80;
 const ABREVIACOES = { r: 'rua', av: 'avenida', mal: 'marechal', gen: 'general' };
 
 const simples = s => s.normalize('NFD').replace(/[^\x00-\x7f]/g, '').toLowerCase();
-const palavras = s => simples(s).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
+export const palavras = s => simples(s).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
 
 export const rua = endereco => palavras(endereco.split(',')[0]).map(w => ABREVIACOES[w] ?? w).join(' ');
 
