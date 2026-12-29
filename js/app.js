@@ -14,7 +14,7 @@ let recalculando = false;
 const separados = new Set();
 const escolha = { inicio: null, fim: null }; // pontos tocados no mapa
 let tocando = null;       // 'inicio' ou 'fim' enquanto espera um toque
-let movendo = null;       // grupo cujo pino está sendo corrigido
+let movendo = null;       // { i, ponto, mudou } da parada cujo pino está sendo corrigido
 let aberta = null;        // parada tocada no mapa; null mostra a próxima
 
 // ---------- ajudas ----------
@@ -34,6 +34,7 @@ function avisar(texto, fica = false) {
 }
 function mostrar(tela) {
   for (const t of ['enviar', 'conferir', 'ordem', 'destino', 'rota']) $('tela-' + t).hidden = t !== tela;
+  movendo = null;
   const vaga = $('vaga-mapa-' + tela);
   if (vaga) { vaga.append($('mapa')); mapa.invalidateSize(); }
   window.scrollTo(0, 0);
@@ -59,6 +60,7 @@ const camada = L.layerGroup().addTo(mapa);
 const icone = (texto, classe) => L.divIcon({ className: 'pino ' + classe, html: String(texto), iconSize: [26, 26] }); // texto é sempre nosso, nunca da planilha
 const marca = (p, texto, classe, op = {}) => L.marker([p.lat, p.lon], { icon: icone(texto, classe), ...op }).addTo(camada);
 mapa.on('click', ({ latlng }) => {
+  if (movendo) return moverPino({ lat: latlng.lat, lon: latlng.lng });
   if (!tocando) return;
   escolha[tocando] = { lat: latlng.lat, lon: latlng.lng };
   desenharDestino();
@@ -172,10 +174,10 @@ $('guardar-lugar').onclick = () => {
 };
 $('cancelar-destino').onclick = () => abrirOrdem();
 
-const localizar = () => new Promise((ok, erro) => {
+const localizar = (idade = 60000) => new Promise((ok, erro) => {
   const falha = () => erro(new Error('Não consegui sua localização. Escolha um lugar salvo ou toque no mapa.'));
   if (!navigator.geolocation) return falha();
-  navigator.geolocation.getCurrentPosition(({ coords }) => ok({ lat: coords.latitude, lon: coords.longitude }), falha, { enableHighAccuracy: true, timeout: 30000, maximumAge: 60000 });
+  navigator.geolocation.getCurrentPosition(({ coords }) => ok({ lat: coords.latitude, lon: coords.longitude, erro: coords.accuracy }), falha, { enableHighAccuracy: true, timeout: 30000, maximumAge: idade });
 });
 let worker;
 const calcular = pedido => new Promise((ok, erro) => {
@@ -223,7 +225,7 @@ $('otimizar').onclick = () => criarRota(async () => {
 // ---------- 4. rota ----------
 function abrirRota() {
   recalculando = false;
-  tocando = movendo = aberta = null;
+  tocando = aberta = null;
   mostrar('rota');
   desenharRota();
   enquadrar();
@@ -247,14 +249,63 @@ function linkMaps(g) {
 /** Na lista o endereço já está na linha tocada, então a placa só aparece no painel. */
 function cartao(i, comPlaca) {
   const g = rota.grupos[i], entregue = rota.entregues.includes(i);
-  const situacao = entregue ? 'Entregue' : rota.fora.includes(i) ? 'Fora do mapa' : '';
+  const situacao = entregue ? 'Entregue' : rota.fora.includes(i) ? 'Fora do mapa' : estado.pino(g[0].endereco) ? 'Pino corrigido' : '';
   return el('div', { className: 'cartao' },
     comPlaca ? placa(g) : null,
     el('div', { className: 'situacao' }, el('span', { textContent: plural(g.length, 'pacote', 'pacotes') }), el('span', { textContent: situacao })),
     listaPacotes(g),
     linkMaps(g),
     botao(entregue ? 'Desfazer entrega' : 'Entregue', () => marcar(i), entregue ? '' : 'principal'),
-    botao('Corrigir pino', () => { movendo = i; desenharRota(); $('mapa').scrollIntoView({ block: 'center' }); avisar('Arraste o pino rosa até o lugar certo.', true); }, 'discreto'));
+    botao('Corrigir pino', () => corrigirPino(i), 'discreto'));
+}
+// Correção do pino: nada é gravado até tocar em Salvar.
+function corrigirPino(i) {
+  const p = pontoDe(rota.grupos[i]), c = mapa.getCenter();
+  movendo = { i, ponto: temPonto(p) ? p : { lat: c.lat, lon: c.lng }, mudou: false };
+  avisar('');
+  desenharRota();
+  if (temPonto(p)) mapa.setView([p.lat, p.lon], 18, { animate: false });
+  $('mapa').scrollIntoView({ block: 'start' });
+}
+function moverPino({ lat, lon }) {
+  movendo = { i: movendo.i, ponto: { lat, lon }, mudou: true }; // objeto novo: descarta um GPS ainda em espera
+  avisar('');
+  desenharRota();
+}
+async function pinoNoGps() {
+  const pedido = movendo;
+  avisar('Buscando sua localização...', true);
+  try {
+    const p = await localizar(0);
+    if (movendo !== pedido) return;
+    moverPino(p);
+    mapa.setView([p.lat, p.lon], 18, { animate: false });
+    avisar(p.erro > 30 ? `O GPS está impreciso: erro de até ${Math.round(p.erro)} m. Confira no mapa antes de salvar.` : 'Pino na sua localização. Confira e toque em Salvar.', true);
+  } catch {
+    if (movendo === pedido) avisar('Não consegui sua localização. Toque no lugar certo do mapa.', true);
+  }
+}
+function terminarPino(gravar, texto) {
+  const { i } = movendo;
+  try {
+    gravar?.(rota.grupos[i][0].endereco);
+    movendo = null;
+    aberta = i === proxima() ? null : i;
+    desenharRota();
+    avisar(texto);
+  } catch (e) { avisar(e.message, true); }
+}
+function painelPino() {
+  const g = rota.grupos[movendo.i];
+  const salvar = botao('Salvar pino', () => terminarPino(e => estado.salvarPino(e, movendo.ponto), 'Pino salvo. O Google Maps vai usar este ponto, também nas próximas rotas. Para refazer a ordem, toque em Mudar a ordem.'), 'principal');
+  salvar.disabled = !movendo.mudou;
+  return el('div', { className: 'cartao' },
+    placa(g),
+    el('p', { textContent: 'Toque no lugar certo do mapa ou arraste o pino rosa. Se você já está na porta, use o GPS.' }),
+    botao('Estou na porta', pinoNoGps),
+    salvar,
+    estado.pino(g[0].endereco) ? botao('Voltar ao ponto da Shopee', () => terminarPino(estado.apagarPino, 'Correção apagada.')) : null,
+    botao('Cancelar', () => terminarPino(null, ''), 'discreto'));
 }
 const proxima = () => rota.ordem.find(i => !rota.entregues.includes(i));
 /** Mostra os detalhes logo abaixo do mapa, sem levar a pessoa até a lista. */
@@ -280,9 +331,9 @@ function desenharRota() {
   $('progresso').textContent = `${feitas} de ${plural(total, 'parada entregue', 'paradas entregues')}`;
   $('totais').textContent = `${rota.manter ? 'Ordem da Shopee' : 'Ordem otimizada'}: ${(rota.metros / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km, uns ${Math.max(1, Math.round(rota.segundos / 60))} min`;
   $('barra').firstElementChild.style.width = 100 * feitas / total + '%';
-  $('titulo-parada').textContent = mostrada === undefined ? 'Rota concluída' : `${aberta === null ? 'Próxima parada:' : 'Parada'} ${rota.ordem.indexOf(mostrada) + 1} de ${total}`;
-  $('fechar-parada').hidden = aberta === null;
-  $('proxima').replaceChildren(mostrada === undefined ? el('p', { className: 'cartao', textContent: 'Todas as paradas foram entregues.' }) : cartao(mostrada, true));
+  $('titulo-parada').textContent = movendo ? 'Corrigir o pino' : mostrada === undefined ? 'Rota concluída' : `${aberta === null ? 'Próxima parada:' : 'Parada'} ${rota.ordem.indexOf(mostrada) + 1} de ${total}`;
+  $('fechar-parada').hidden = aberta === null || movendo !== null;
+  $('proxima').replaceChildren(movendo ? painelPino() : mostrada === undefined ? el('p', { className: 'cartao', textContent: 'Todas as paradas foram entregues.' }) : cartao(mostrada, true));
   $('recalcular').disabled = atual === undefined;
 
   camada.clearLayers();
@@ -294,24 +345,19 @@ function desenharRota() {
         el('span', { className: 'nome', textContent: nomeDe(g) }),
         el('span', { className: 'dica', textContent: rota.fora.includes(i) ? 'Fora do mapa' : g.length > 1 ? g.length + ' pct' : '' })));
     det.ontoggle = () => { if (det.open && det.childElementCount === 1) det.append(cartao(i, false)); };
-    let p = pontoDe(g);
-    if (movendo === i && !temPonto(p)) { const c = mapa.getCenter(); p = { lat: c.lat, lon: c.lng }; }
-    if (temPonto(p)) {
-      const m = marca(p, k + 1, (movendo === i ? 'movel' : i === atual ? 'atual' : entregue ? 'pronto' : '') + (i === aberta ? ' aberto' : ''), { draggable: movendo === i, zIndexOffset: movendo === i ? 2000 : i === aberta ? 1500 : i === atual ? 1000 : 0, title: 'Parada ' + (k + 1) });
-      m.on('click', () => { if (movendo === null) abrirParada(i); });
-      if (movendo === i) m.on('dragend', () => {
-        const { lat, lng } = m.getLatLng();
-        try {
-          estado.salvarPino(g[0].endereco, { lat, lon: lng });
-          movendo = null;
-          desenharRota();
-          avisar('Pino salvo. O Google Maps vai usar este ponto. Para refazer a ordem, toque em Mudar a ordem.');
-        } catch (e) { avisar(e.message, true); }
-      });
+    const p = pontoDe(g);
+    if (!movendo && temPonto(p)) {
+      const m = marca(p, k + 1, (i === atual ? 'atual' : entregue ? 'pronto' : '') + (i === aberta ? ' aberto' : ''), { zIndexOffset: i === aberta ? 1500 : i === atual ? 1000 : 0, title: 'Parada ' + (k + 1) });
+      m.on('click', () => abrirParada(i));
     }
     return el('li', { className: entregue ? 'entregue' : '' }, det);
   });
-  if (rota.fim) marca(rota.fim, 'F', 'lugar', { interactive: false });
+  // Só o pino em correção fica no mapa, para os vizinhos não atrapalharem o toque.
+  if (movendo) marca(movendo.ponto, rota.ordem.indexOf(movendo.i) + 1, 'movel', { draggable: true }).on('dragend', ({ target }) => {
+    const { lat, lng } = target.getLatLng();
+    moverPino({ lat, lon: lng });
+  });
+  else if (rota.fim) marca(rota.fim, 'F', 'lugar', { interactive: false });
   $('lista').replaceChildren(...linhas);
 }
 $('fechar-parada').onclick = () => { aberta = null; desenharRota(); };

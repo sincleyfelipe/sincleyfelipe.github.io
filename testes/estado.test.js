@@ -29,3 +29,10 @@ test('celular sem espaço avisa', () => {
   const e = criarEstado({ getItem: () => null, setItem() { throw new Error('QuotaExceeded'); } });
   assert.throws(() => e.salvarRota(rota), { message: 'Não consegui salvar a rota neste celular.' });
 });
+test('apagar o pino volta ao ponto da Shopee e não mexe nos outros', () => {
+  const a = armazem(), x = { lat: -25, lon: -54 }, e = criarEstado(a);
+  e.salvarPino('Rua A, 10', x); e.salvarPino('Rua A, 12', x);
+  e.apagarPino('R A, 10, casa');
+  assert.equal(criarEstado(a).pino('Rua A, 10'), null);
+  assert.deepEqual(criarEstado(a).pino('Rua A, 12'), x);
+});

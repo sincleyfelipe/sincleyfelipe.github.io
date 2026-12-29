@@ -22,5 +22,6 @@ export function criarEstado(armazem) {
     salvarLugar: (nome, ponto) => gravar('lugares', { ...objeto('lugares'), [nome]: ponto }),
     pino: endereco => objeto('pinos')[chavePino(endereco)] ?? null,
     salvarPino: (endereco, ponto) => gravar('pinos', { ...objeto('pinos'), [chavePino(endereco)]: ponto }),
+    apagarPino: endereco => { const p = objeto('pinos'); delete p[chavePino(endereco)]; gravar('pinos', p); },
   };
 }
