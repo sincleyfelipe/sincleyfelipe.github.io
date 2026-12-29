@@ -9,3 +9,5 @@ build/
 CLAUDE.md
 .claude/
 graphify-out/
+.graphifyignore
+.gitattributes
