@@ -50,21 +50,84 @@ select, input:not([type=file]) { width: 100%; min-height: 52px; padding: 10px 12
 .escolha:active { background: var(--noite); }
 .escolha:disabled { opacity: .55; cursor: wait; }
 
-/* rota */
-#tela-rota { padding-top: 14px; gap: 12px; }
-#tela-rota h1 { font-size: 1.45rem; }
-#barra { height: 10px; border-radius: 5px; background: #c8d3e3; overflow: hidden; }
+/* rota: o painel ocupa a tela inteira, para ler e tocar no suporte do carro */
+#tela-rota { max-width: none; padding: 0; gap: 0; }
+#painel { height: 100vh; height: 100dvh; padding: 8px 12px 12px; display: grid; gap: 8px; grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); grid-template-areas: 'topo' 'mapa' 'passos' 'parada'; }
+#topo { grid-area: topo; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 8px; }
+#topo h1 { font-size: 1.25rem; }
+#topo .discreto { padding-right: 4px; }
+#barra { height: 8px; border-radius: 4px; background: #c8d3e3; overflow: hidden; grid-column: 1 / -1; }
 #barra > div { height: 100%; width: 0; background: var(--ok); transition: width .3s; }
+#atras { grid-column: 1 / -1; margin-top: 4px; background: var(--noite); color: #fff; box-shadow: none; }
+#vaga-mapa-rota { grid-area: mapa; position: relative; min-height: 0; }
+#corrigir { position: absolute; z-index: 1; top: 8px; right: 8px; min-height: 48px; font-size: .95rem; }
 #mapa { height: 40vh; min-height: 250px; border-radius: 14px; z-index: 0; font: inherit; }
+#vaga-mapa-rota #mapa { height: 100%; min-height: 0; }
 body > #mapa { display: none; }
 #mapa .leaflet-control-attribution { font-size: 11px; }
-#proxima .placa { margin: -14px -14px 0; border-radius: 14px 14px 0 0; }
+#passos { grid-area: passos; display: flex; align-items: center; gap: 8px; }
+#passos h2 { flex: 1; margin: 0; text-align: center; }
+#passos .botao { flex: 0 0 84px; min-height: 56px; padding: 0; }
+#passos svg { width: 30px; fill: none; stroke: currentColor; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+#proxima { grid-area: parada; min-height: 0; max-height: 62vh; display: flex; flex-direction: column; background: var(--papel); border-radius: 14px; overflow: hidden; }
+#proxima .placa { flex: none; border-radius: 0; grid-template-columns: 1fr auto; padding: 14px 14px 10px; }
+#proxima .rua, #proxima .numero, #proxima .bairro { grid-column: 1; }
+#proxima .rua { font-size: 1.4rem; font-weight: 700; line-height: 1.15; }
+#proxima .numero { font-size: 3.8rem; }
+#proxima .numero.longo { font-size: 2.4rem; }
+.selo { grid-area: 1 / 2 / span 3; align-self: center; display: grid; justify-items: center; min-width: 84px; max-width: 130px; padding: 10px 10px 6px; border-radius: 10px; background: var(--papel); color: var(--placa); text-align: center; }
+.selo span { font-size: .95rem; font-weight: 700; line-height: 1; }
+.selo strong { font-size: 2.2rem; font-weight: 800; line-height: 1.1; }
+.detalhes { flex: 1 1 auto; min-height: 44px; overflow-y: auto; padding: 10px 14px; display: grid; gap: 8px; align-content: start; }
+.depois { color: var(--suave); font-weight: 600; }
+.acoes { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 4px 12px 12px; }
+.acoes .botao { min-height: 68px; font-size: 1.25rem; font-weight: 800; }
+.acoes .seguir { grid-column: 1 / -1; background: var(--ok); color: #fff; box-shadow: none; font-size: 1.1rem; }
+#opcoes { width: 100%; max-width: 640px; margin: 0 auto; padding: 16px 12px 48px; display: grid; gap: 12px; }
+body:has(#tela-rota:not([hidden])) #aviso { position: fixed; inset: 0 0 auto; }
+#aviso { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#aviso .botao { flex: none; min-height: 48px; }
+/* deitado: mapa à esquerda, parada à direita */
+@media (min-aspect-ratio: 4/3) {
+  #painel { gap: 8px 10px; grid-template: 56px auto minmax(0, 1fr) / minmax(0, 2fr) minmax(0, 3fr); grid-template-areas: 'topo passos' 'topo parada' 'mapa parada'; }
+  #topo { align-self: start; }
+  #proxima { max-height: none; }
+  #passos { align-self: start; }
+  body:has(#tela-rota:not([hidden])) #aviso { right: 60%; } /* o aviso cobre só o lado do mapa, nunca as setas */
+}
+@media (min-aspect-ratio: 4/3) and (max-height: 480px) {
+  #painel { grid-template-rows: 48px auto minmax(0, 1fr); }
+  #passos .botao { min-height: 48px; }
+  #proxima .placa { padding: 8px 12px 4px; }
+  #proxima .numero { font-size: 3rem; }
+  #proxima .bairro { display: none; }
+  .selo { grid-row: 1 / span 2; padding: 6px 10px 2px; }
+  .acoes { grid-template-columns: 1fr 1fr 1.3fr; }
+  .acoes .botao { min-height: 64px; padding-inline: 8px; }
+  .acoes .seguir { grid-column: auto; font-size: 1rem; line-height: 1.15; }
+}
+/* tela dividida com o Google Maps: sobra pouco espaço, então o mapa do app sai */
+@media (max-aspect-ratio: 4/3) and (max-height: 560px) {
+  #painel { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: 'topo' 'passos' 'parada'; }
+  #vaga-mapa-rota:has(#corrigir:not([hidden])) { display: none; }
+  #proxima { max-height: none; }
+  #painel:has(#corrigir[hidden]) { grid-template: auto minmax(130px, 1fr) minmax(0, 50%) / minmax(0, 1fr); grid-template-areas: 'passos' 'mapa' 'parada'; }
+  #painel:has(#corrigir[hidden]) #topo { display: none; }
+  #topo > :not(#atras) { display: none; }
+  #atras { margin: 0; min-height: 44px; padding-block: 8px 5px; }
+  #passos .botao { min-height: 46px; }
+  #proxima .placa { padding: 8px 12px 4px; }
+  #proxima .bairro { display: none; }
+  #proxima .numero { font-size: 2.6rem; }
+  #proxima .numero.longo { font-size: 1.8rem; }
+  .selo { grid-row: 1 / span 2; padding: 6px 10px 2px; }
+  .detalhes { min-height: 0; padding-block: 4px; }
+  .acoes { gap: 8px; padding: 4px 8px 8px; }
+  .acoes .botao { min-height: 54px; }
+}
 .parada-shopee { font-weight: 700; }
 .parada-shopee strong { font-size: 1.5rem; font-weight: 800; line-height: 1; margin-left: 4px; }
 .situacao { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; }
-.cabeca { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; margin: -8px 0 -10px; }
-.cabeca h2 { margin: 0; }
-.cabeca .botao { flex: none; padding-right: 0; }
 .pacotes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .pacotes li { overflow-wrap: anywhere; font-weight: 600; }
 .codigo { color: var(--suave); font-size: .92rem; font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -85,6 +148,5 @@ summary::-webkit-details-marker { display: none; }
 .pino.pronto { background: #7487a3; }
 .pino.lugar { background: var(--ok); }
 .pino.atual { background: var(--faixa); color: var(--noite); border-color: var(--noite); }
-.pino.aberto { outline: 4px solid var(--noite); }
 .pino.movel { background: #c2185b; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

@@ -62,22 +62,31 @@
 </main>
 
 <main id="tela-rota" class="tela" hidden>
-  <h1 id="progresso"></h1>
-  <div id="barra" aria-hidden="true"><div></div></div>
-  <p id="totais" class="dica"></p>
-  <div id="vaga-mapa-rota"></div>
-  <div class="cabeca">
-    <h2 id="titulo-parada"></h2>
-    <button id="fechar-parada" class="botao discreto" hidden>Ver a próxima</button>
+  <div id="painel">
+    <div id="topo">
+      <h1 id="progresso"></h1>
+      <button id="mais" class="botao discreto">Opções</button>
+      <div id="barra" aria-hidden="true"><div></div></div>
+      <button id="atras" class="botao" hidden></button>
+    </div>
+    <div id="vaga-mapa-rota"><button id="corrigir" class="botao">Corrigir pino</button></div>
+    <div id="passos">
+      <button id="anterior" class="botao" aria-label="Parada anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg></button>
+      <h2 id="titulo-parada" aria-live="polite"></h2>
+      <button id="seguinte" class="botao" aria-label="Parada seguinte"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg></button>
+    </div>
+    <section id="proxima" aria-labelledby="titulo-parada"></section>
   </div>
-  <section id="proxima" aria-labelledby="titulo-parada" aria-live="polite"></section>
-  <div class="linha">
-    <button id="recalcular" class="botao">Mudar a ordem</button>
-    <button id="baixar" class="botao">Baixar planilha</button>
-    <button id="nova" class="botao">Nova planilha</button>
+  <div id="opcoes">
+    <p id="totais" class="dica"></p>
+    <div class="linha">
+      <button id="recalcular" class="botao">Mudar a ordem</button>
+      <button id="baixar" class="botao">Baixar planilha</button>
+      <button id="nova" class="botao">Nova planilha</button>
+    </div>
+    <button id="ver-lista" class="botao" aria-controls="lista" aria-expanded="false">Ver todas as paradas</button>
+    <ol id="lista" hidden></ol>
   </div>
-  <button id="ver-lista" class="botao" aria-controls="lista" aria-expanded="false">Ver todas as paradas</button>
-  <ol id="lista" hidden></ol>
 </main>
 
 <div id="mapa" aria-label="Mapa da rota"></div>
