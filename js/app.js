@@ -1,0 +1,297 @@
+import { agrupar, repetidos, juntar, numero } from './agrupar.js';
+import { lerPlanilha, linhasRotaBote, gerarXlsx } from './planilha.js';
+import { criarEstado } from './estado.js';
+
+const $ = id => document.getElementById(id);
+const estado = criarEstado(localStorage);
+const FOZ = [-25.54, -54.58];
+let rota = estado.rota();
+let nova = null;          // { pacotes, grupos } antes de otimizar
+let recalculando = false;
+const separados = new Set();
+const escolha = { inicio: null, fim: null }; // pontos tocados no mapa
+let tocando = null;       // 'inicio' ou 'fim' enquanto espera um toque
+let movendo = null;       // grupo cujo pino está sendo corrigido
+
+// ---------- ajudas ----------
+function el(tag, props = {}, ...filhos) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...filhos.filter(f => f !== null));
+  return e;
+}
+const botao = (texto, onclick, classe = '') => el('button', { type: 'button', className: 'botao ' + classe, textContent: texto, onclick });
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+let relogio;
+function avisar(texto, fica = false) {
+  clearTimeout(relogio);
+  $('aviso').textContent = texto;
+  $('aviso').hidden = !texto;
+  if (texto && !fica) relogio = setTimeout(() => avisar(''), 7000);
+}
+function mostrar(tela) {
+  for (const t of ['enviar', 'conferir', 'destino', 'rota']) $('tela-' + t).hidden = t !== tela;
+  const vaga = $('vaga-mapa-' + tela);
+  if (vaga) { vaga.append($('mapa')); mapa.invalidateSize(); }
+  window.scrollTo(0, 0);
+}
+const pontoDe = g => estado.pino(g[0].endereco) ?? { lat: g[0].lat, lon: g[0].lon };
+const temPonto = p => p.lat !== null && p.lon !== null;
+const nomeDe = g => {
+  const nums = [...new Set(g.map(p => numero(p.endereco) ?? 'sem número'))];
+  const rua = g[0].endereco.split(',')[0].trim() || 'Endereço vazio na planilha';
+  return `${rua}, ${nums.length > 1 ? nums.slice(0, -1).join(', ') + ' e ' + nums.at(-1) : nums[0]}`;
+};
+const complemento = e => e.split(',').slice(numero(e) === null ? 1 : 2).join(',').trim();
+
+// ---------- mapa ----------
+const mapa = L.map('mapa', { center: FOZ, zoom: 13 });
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(mapa);
+const camada = L.layerGroup().addTo(mapa);
+const icone = (texto, classe) => L.divIcon({ className: 'pino ' + classe, html: String(texto), iconSize: [26, 26] }); // texto é sempre nosso, nunca da planilha
+const marca = (p, texto, classe, op = {}) => L.marker([p.lat, p.lon], { icon: icone(texto, classe), ...op }).addTo(camada);
+mapa.on('click', ({ latlng }) => {
+  if (!tocando) return;
+  escolha[tocando] = { lat: latlng.lat, lon: latlng.lng };
+  desenharDestino();
+});
+
+// ---------- 1. enviar ----------
+$('arquivo').onchange = async ({ target }) => {
+  const arquivo = target.files[0];
+  if (!arquivo) return;
+  try {
+    const pacotes = lerPlanilha(XLSX, await arquivo.arrayBuffer());
+    const pendentes = rota ? rota.ordem.length - rota.entregues.length : 0;
+    if (pendentes && !confirm(`Você ainda tem ${plural(pendentes, 'parada pendente', 'paradas pendentes')}. Substituir a rota?`)) return;
+    nova = { pacotes, grupos: agrupar(pacotes) };
+    separados.clear();
+    recalculando = false;
+    avisar('');
+    abrirConferir();
+  } catch (e) {
+    avisar(e.message, true);
+  } finally {
+    target.value = '';
+  }
+};
+$('voltar-rota').onclick = () => abrirRota();
+function abrirEnviar() {
+  $('voltar-rota').hidden = !rota;
+  mostrar('enviar');
+}
+
+// ---------- 2. conferir ----------
+const chave = indices => indices.map(i => nova.grupos[i][0].codigo).join('|');
+function abrirConferir() {
+  desenharConferir();
+  mostrar('conferir');
+}
+function desenharConferir() {
+  const lista = repetidos(nova.grupos).filter(r => !separados.has(chave(r)));
+  $('resumo').textContent = `${plural(nova.pacotes.length, 'pacote', 'pacotes')} em ${plural(nova.grupos.length, 'parada', 'paradas')}`;
+  $('texto-repetidos').textContent = lista.length
+    ? 'Estes endereços se repetem em paradas diferentes. Se você não escolher, eles continuam separados.'
+    : 'Nenhum endereço repetido para conferir.';
+  $('repetidos').replaceChildren(...lista.map(indices => el('div', { className: 'cartao' },
+    ...indices.map(i => el('div', {},
+      el('div', { className: 'rua', textContent: nomeDe(nova.grupos[i]) }),
+      listaPacotes(nova.grupos[i]))),
+    el('div', { className: 'linha' },
+      botao('Juntar', () => { nova.grupos = juntar(nova.grupos, indices); desenharConferir(); }, 'principal'),
+      botao('Manter separado', () => { separados.add(chave(indices)); desenharConferir(); })))));
+}
+$('ir-destino').onclick = () => abrirDestino();
+
+// ---------- 3. início e fim ----------
+function abrirDestino() {
+  escolha.inicio = escolha.fim = tocando = null;
+  $('salvar-lugar').hidden = true;
+  const lugares = Object.keys(estado.lugares());
+  const opcoes = (...l) => l.map(([value, textContent]) => el('option', { value, textContent }));
+  const salvos = lugares.map(n => ['lugar:' + n, n]);
+  $('inicio').replaceChildren(...opcoes(['gps', 'Minha localização agora'], ...salvos, ['mapa', 'Tocar no mapa']));
+  $('fim').replaceChildren(...opcoes(['livre', 'Tanto faz'], ...salvos, ['mapa', 'Tocar no mapa']));
+  mostrar('destino');
+  desenharDestino();
+  const pontos = gruposParaCalcular().map(i => pontoDe(gruposAtuais()[i])).filter(temPonto);
+  if (pontos.length) mapa.fitBounds(pontos.map(p => [p.lat, p.lon]), { padding: [20, 20], animate: false });
+}
+const gruposAtuais = () => recalculando ? rota.grupos : nova.grupos;
+const gruposParaCalcular = () => recalculando ? rota.ordem.filter(i => !rota.entregues.includes(i)) : nova.grupos.map((_, i) => i);
+function pontoEscolhido(qual) {
+  const v = $(qual).value;
+  return v === 'mapa' ? escolha[qual] : v.startsWith('lugar:') ? estado.lugares()[v.slice(6)] ?? null : null;
+}
+function desenharDestino() {
+  camada.clearLayers();
+  for (const i of gruposParaCalcular()) {
+    const p = pontoDe(gruposAtuais()[i]);
+    if (temPonto(p)) L.circleMarker([p.lat, p.lon], { radius: 4, color: '#12263a', interactive: false }).addTo(camada);
+  }
+  const ini = pontoEscolhido('inicio'), fim = pontoEscolhido('fim');
+  if (ini) marca(ini, 'I', 'lugar', { interactive: false });
+  if (fim) marca(fim, 'F', 'atual', { interactive: false });
+  $('dica-mapa').hidden = !tocando;
+  $('dica-mapa').textContent = tocando === 'inicio' ? 'Toque no mapa onde você começa.' : 'Toque no mapa onde você termina.';
+  $('salvar-lugar').hidden = !(tocando && escolha[tocando]);
+}
+for (const qual of ['inicio', 'fim']) $(qual).onchange = () => {
+  tocando = $(qual).value === 'mapa' ? qual : null;
+  desenharDestino();
+};
+$('guardar-lugar').onclick = () => {
+  const nome = $('nome-lugar').value.trim();
+  if (!nome) return avisar('Escreva um nome para o lugar.');
+  const ponto = escolha[tocando], qual = tocando;
+  try { estado.salvarLugar(nome, ponto); } catch (e) { return avisar(e.message, true); }
+  for (const s of ['inicio', 'fim']) if (![...$(s).options].some(o => o.value === 'lugar:' + nome)) $(s).lastElementChild.before(el('option', { value: 'lugar:' + nome, textContent: nome }));
+  $(qual).value = 'lugar:' + nome;
+  $('nome-lugar').value = '';
+  tocando = null;
+  desenharDestino();
+  avisar(`Lugar "${nome}" salvo.`);
+};
+$('cancelar-destino').onclick = () => recalculando ? abrirRota() : abrirConferir();
+
+const localizar = () => new Promise((ok, erro) => {
+  const falha = () => erro(new Error('Não consegui sua localização. Escolha um lugar salvo ou toque no mapa.'));
+  if (!navigator.geolocation) return falha();
+  navigator.geolocation.getCurrentPosition(({ coords }) => ok({ lat: coords.latitude, lon: coords.longitude }), falha, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+});
+let worker;
+const calcular = pedido => new Promise((ok, erro) => {
+  worker ??= new Worker(new URL('./calculo.worker.js', import.meta.url), { type: 'module' });
+  worker.onmessage = ({ data }) => data.erro ? erro(new Error(data.erro)) : ok(data);
+  worker.onerror = () => { worker = null; erro(new Error('O cálculo falhou neste celular. Feche o app e abra de novo.')); };
+  worker.postMessage(pedido);
+});
+$('otimizar').onclick = async () => {
+  const travar = sim => ['otimizar', 'cancelar-destino', 'inicio', 'fim'].forEach(i => $(i).disabled = sim);
+  travar(true);
+  try {
+    if ($('fim').value !== 'livre' && !pontoEscolhido('fim')) throw new Error('Toque no mapa para escolher onde termina.');
+    if ($('inicio').value === 'mapa' && !escolha.inicio) throw new Error('Toque no mapa para escolher onde começa.');
+    if ($('inicio').value === 'gps') avisar('Buscando sua localização...', true);
+    const inicio = $('inicio').value === 'gps' ? await localizar() : pontoEscolhido('inicio');
+    const fim = pontoEscolhido('fim');
+    avisar('Calculando a melhor ordem...', true);
+    const grupos = gruposAtuais(), indices = gruposParaCalcular();
+    const r = await calcular({ pontos: indices.map(i => pontoDe(grupos[i])), inicio, fim });
+    const entregues = recalculando ? rota.entregues : [];
+    const fora = r.fora.map(k => indices[k]);
+    const candidata = {
+      pacotes: recalculando ? rota.pacotes : nova.pacotes, grupos, entregues, fora, fim,
+      ordem: [...entregues, ...r.ordem.map(k => indices[k]), ...fora], metros: r.metros, segundos: r.segundos,
+    };
+    if (new Set(candidata.ordem).size !== grupos.length || grupos.flat().length !== candidata.pacotes.length) throw new Error('A conta de pacotes não fechou. A rota não foi trocada.');
+    estado.salvarRota(candidata);
+    rota = candidata;
+    nova = null;
+    recalculando = false;
+    avisar('');
+    abrirRota();
+  } catch (e) {
+    avisar(e.message, true);
+  } finally {
+    travar(false);
+  }
+};
+
+// ---------- 4. rota ----------
+function abrirRota() {
+  recalculando = false;
+  tocando = movendo = null;
+  mostrar('rota');
+  desenharRota();
+  enquadrar();
+}
+/** Mostra as próximas 8 paradas; a rota inteira de uma vez fica ilegível no celular. */
+function enquadrar() {
+  const pendentes = rota.ordem.filter(i => !rota.entregues.includes(i));
+  const pontos = (pendentes.length ? pendentes.slice(0, 8) : rota.ordem).map(i => pontoDe(rota.grupos[i])).filter(temPonto);
+  if (pontos.length) mapa.fitBounds(pontos.map(p => [p.lat, p.lon]), { padding: [24, 24], maxZoom: 17, animate: false });
+}
+function listaPacotes(g) {
+  const variosNumeros = new Set(g.map(p => numero(p.endereco))).size > 1;
+  return el('ul', { className: 'pacotes' }, ...g.map(p => el('li', {},
+    [variosNumeros ? 'nº ' + (numero(p.endereco) ?? 'sem número') : '', complemento(p.endereco)].filter(Boolean).join(', ') || null,
+    el('div', { className: 'codigo', textContent: `${p.seq === null ? 'Sem sequência' : 'Pacote ' + p.seq} · ${p.codigo}` }))));
+}
+function linksNavegar(g) {
+  const p = pontoDe(g);
+  const texto = encodeURIComponent(`${g[0].endereco}, ${g[0].cidade}`);
+  const waze = temPonto(p) ? `ll=${p.lat},${p.lon}` : 'q=' + texto;
+  const google = temPonto(p) ? `${p.lat},${p.lon}` : texto;
+  const link = (textContent, href) => el('a', { className: 'botao', textContent, href, target: '_blank', rel: 'noopener' });
+  return [link('Waze', `https://waze.com/ul?${waze}&navigate=yes`), link('Google Maps', `https://www.google.com/maps/dir/?api=1&destination=${google}&travelmode=driving`)];
+}
+function cartao(i) {
+  const g = rota.grupos[i], entregue = rota.entregues.includes(i);
+  return el('div', { className: 'cartao' },
+    el('div', { className: 'rua', textContent: nomeDe(g) }),
+    el('div', { className: 'dica', textContent: [plural(g.length, 'pacote', 'pacotes'), g[0].bairro, rota.fora.includes(i) ? 'Fora do mapa' : ''].filter(Boolean).join(' · ') }),
+    listaPacotes(g),
+    el('div', { className: 'linha' }, ...linksNavegar(g)),
+    botao(entregue ? 'Desfazer entrega' : 'Entregue', () => marcar(i), entregue ? '' : 'feito'),
+    botao('Corrigir pino', () => { movendo = i; desenharRota(); $('mapa').scrollIntoView({ block: 'center' }); avisar('Arraste o pino azul até o lugar certo.', true); }));
+}
+function marcar(i) {
+  const entregues = rota.entregues.includes(i) ? rota.entregues.filter(x => x !== i) : [...rota.entregues, i];
+  try {
+    estado.salvarRota({ ...rota, entregues });
+    rota = { ...rota, entregues };
+    desenharRota();
+    enquadrar();
+  } catch (e) { avisar(e.message, true); }
+}
+function desenharRota() {
+  const total = rota.ordem.length, feitas = rota.entregues.length;
+  const atual = rota.ordem.find(i => !rota.entregues.includes(i));
+  $('progresso').textContent = `${feitas} de ${plural(total, 'parada entregue', 'paradas entregues')}`;
+  $('totais').textContent = `Rota calculada: ${(rota.metros / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km, cerca de ${Math.max(1, Math.round(rota.segundos / 60))} min dirigindo, sem contar as paradas.`;
+  $('proxima').replaceChildren(atual === undefined ? el('p', { className: 'cartao rua', textContent: 'Todas as paradas foram entregues.' }) : cartao(atual));
+  $('recalcular').disabled = atual === undefined;
+
+  camada.clearLayers();
+  const linhas = rota.ordem.map((i, k) => {
+    const g = rota.grupos[i], entregue = rota.entregues.includes(i);
+    const det = el('details', {},
+      el('summary', {},
+        el('span', { className: 'ordem', textContent: k + 1 }),
+        el('span', { className: 'nome', textContent: nomeDe(g) }),
+        el('span', { className: 'dica', textContent: rota.fora.includes(i) ? 'Fora do mapa' : g.length > 1 ? g.length + ' pct' : '' })));
+    det.ontoggle = () => { if (det.open && det.childElementCount === 1) det.append(cartao(i)); };
+    let p = pontoDe(g);
+    if (movendo === i && !temPonto(p)) { const c = mapa.getCenter(); p = { lat: c.lat, lon: c.lng }; }
+    if (temPonto(p)) {
+      const m = marca(p, k + 1, movendo === i ? 'movel' : i === atual ? 'atual' : entregue ? 'pronto' : '', { draggable: movendo === i, zIndexOffset: movendo === i ? 2000 : i === atual ? 1000 : 0, title: 'Parada ' + (k + 1) });
+      m.on('click', () => { det.open = true; det.scrollIntoView({ block: 'center' }); });
+      if (movendo === i) m.on('dragend', () => {
+        const { lat, lng } = m.getLatLng();
+        try {
+          estado.salvarPino(g[0].endereco, { lat, lon: lng });
+          movendo = null;
+          desenharRota();
+          avisar('Pino salvo. Toque em Recalcular para atualizar a ordem.');
+        } catch (e) { avisar(e.message, true); }
+      });
+    }
+    return el('li', { className: entregue ? 'entregue' : '' }, det);
+  });
+  if (rota.fim) marca(rota.fim, 'F', 'lugar', { interactive: false });
+  $('lista').replaceChildren(...linhas);
+}
+$('recalcular').onclick = () => { recalculando = true; abrirDestino(); };
+$('nova').onclick = () => abrirEnviar();
+$('baixar').onclick = () => {
+  const d = new Date(), z = n => String(n).padStart(2, '0');
+  const nome = `ROTA_${z(d.getDate())}-${z(d.getMonth() + 1)}-${d.getFullYear()}_${z(d.getHours())}h${z(d.getMinutes())}m${z(d.getSeconds())}.xlsx`;
+  // Sempre a partir dos pacotes originais: sai igual à do RotaBote, sem as junções da conferência.
+  const href = URL.createObjectURL(new Blob([gerarXlsx(XLSX, linhasRotaBote(agrupar(rota.pacotes)))]));
+  el('a', { href, download: nome }).click();
+  setTimeout(() => URL.revokeObjectURL(href), 10000);
+};
+
+if (rota) abrirRota(); else abrirEnviar();
+
+navigator.serviceWorker?.register('sw.js').catch(() => {}); // sem ele o app funciona, só não abre sem internet
